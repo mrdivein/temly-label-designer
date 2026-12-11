@@ -28,40 +28,59 @@ C.ApplicationWindow {
     readonly property bool typing: activeFocusItem !== null && activeFocusItem !== undefined && activeFocusItem.hasOwnProperty("cursorPosition")
 
     // ------------------------------------------------------------------ layout
-    header: TopBar {
-        id: top
-        onSaveAs: textPrompt.openFor(qsTr("Lưu mẫu thành"), Doc.templateName.replace(/\.json$/i, "") || "Tem", function(n) {
-            var e = Doc.saveTemplateAs(n); if (e.length) msg.show(qsTr("Lưu mẫu"), e); else Lib.refresh() }, qsTr("Lưu"), qsTr("Mẫu được lưu vào thư viện mẫu."))
-        onOpenLibrary: library.open()
-        onOpenExcel: excelDialog.open()
-        onOpenGoogle: googleDlg.open()
-        onAddField: fieldPicker.open()
-        onNewTemplate: newTpl.open()
-        onOpenGallery: gallery.open()
+    // Header: app bar (template · data · printer + print) over the tool bar (insert · edit · arrange).
+    header: Column {
+        TopBar {
+            id: top
+            width: parent.width
+            onSaveAs: textPrompt.openFor(qsTr("Lưu mẫu thành"), Doc.templateName.replace(/\.json$/i, "") || "Tem", function(n) {
+                var e = Doc.saveTemplateAs(n); if (e.length) msg.show(qsTr("Lưu mẫu"), e); else Lib.refresh() }, qsTr("Lưu"), qsTr("Mẫu được lưu vào thư viện mẫu."))
+            onOpenLibrary: library.open()
+            onOpenExcel: excelDialog.open()
+            onOpenGoogle: googleDlg.open()
+            onAddField: fieldPicker.open()
+            onNewTemplate: newTpl.open()
+            onOpenGallery: gallery.open()
+            onPrintRequested: win.doPrint("current")
+            onPrintSelected: win.openQueue("selected")
+            onPrintAll: win.openQueue("all")
+            onBatchScanRequested: batchScan.open()
+            onProofRequested: Printing.pdfProof()
+            onDriverRequested: win.doPrint("driver")
+            onTestRequested: (kind) => win.doPrint("test:" + kind)
+            onCompensationRequested: compDlg.open()
+            onProfilesRequested: profilesDlg.open()
+            onPrinterInfoRequested: msg.show(qsTr("Thông tin máy in"), Printing.printerSummary())
+        }
+        ToolStrip {
+            id: tools
+            objectName: "tools"
+            width: parent.width
+            onAddFieldRequested: fieldPicker.open()
+            onAddImageRequested: { imageDialog.forProperty = false; imageDialog.open() }
+            onAddTextRequested: textPrompt.openFor(qsTr("Thêm chữ"), qsTr("Chữ mới"), function(t) { Doc.addText(t) }, qsTr("Thêm"), qsTr("Dùng {{TênCột}} để chèn dữ liệu."))
+            onShowSymbols: left.showSymbols()
+            onEditTextRequested: (i) => canvas.editTextRequested(i)
+        }
     }
-    footer: BottomBar {
-        onPrintRequested: win.doPrint("current")
-        onPrintSelected: win.openQueue("selected")
-        onPrintAll: win.openQueue("all")
-        onBatchScanRequested: batchScan.open()
-        onProofRequested: Printing.pdfProof()
-        onDriverRequested: win.doPrint("driver")
-        onTestRequested: (kind) => win.doPrint("test:" + kind)
-        onCompensationRequested: compDlg.open()
-        onProfilesRequested: profilesDlg.open()
-        onPrinterInfoRequested: msg.show(qsTr("Thông tin máy in"), Printing.printerSummary())
-    }
+    footer: BottomBar {}
 
     C.SplitView {
         anchors.fill: parent
         orientation: Qt.Horizontal
-        handle: Rectangle { implicitWidth: 1; color: C.SplitHandle.hovered || C.SplitHandle.pressed ? Theme.accent : Theme.border }
+        // 1 px hairline that thickens into an accent grip on hover (the hit area stays wide)
+        handle: Rectangle {
+            implicitWidth: 1
+            color: C.SplitHandle.pressed ? Theme.accent : C.SplitHandle.hovered ? Qt.alpha(Theme.accent, 0.6) : Theme.border
+            Behavior on color { ColorAnimation { duration: Theme.dFast } }
+            containmentMask: Item { x: -3; width: 7; height: parent ? parent.height : 0 }
+        }
 
         LeftPanel {
             id: left
             objectName: "left"
-            C.SplitView.preferredWidth: 340
-            C.SplitView.minimumWidth: 300
+            C.SplitView.preferredWidth: 312
+            C.SplitView.minimumWidth: 270
             C.SplitView.maximumWidth: 560
             onOpenExcel: excelDialog.open()
             onOpenGoogle: googleDlg.open()
@@ -123,7 +142,7 @@ C.ApplicationWindow {
     Shortcut { sequences: ["Shift+Right"]; enabled: !win.typing; onActivated: Doc.nudge(1, 0, true) }
     Shortcut { sequences: ["Shift+Up"]; enabled: !win.typing; onActivated: Doc.nudge(0, -1, true) }
     Shortcut { sequences: ["Shift+Down"]; enabled: !win.typing; onActivated: Doc.nudge(0, 1, true) }
-    Shortcut { sequences: ["Ctrl+0"]; onActivated: canvas.fit() }
+    Shortcut { sequences: ["Ctrl+0"]; onActivated: canvas.fitAnimated() }
     Shortcut { sequences: ["Ctrl+1"]; onActivated: canvas.actualSize() }
     Shortcut { sequences: ["Ctrl+=", "Ctrl++"]; onActivated: canvas.zoomBy(1.25) }
     Shortcut { sequences: ["Ctrl+-"]; onActivated: canvas.zoomBy(1 / 1.25) }

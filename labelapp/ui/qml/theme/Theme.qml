@@ -4,7 +4,7 @@ import QtQuick
 // Design tokens. One set of components; light/dark is only a different palette (Theme.dark).
 //
 // Colour roles — each colour means one thing everywhere, so it can be read at a glance:
-//   blue   (accent)  = what you are editing: selection, focus, active tab, Save
+//   indigo (accent)  = what you are editing: selection, focus, active tab, Save
 //   green  (print)   = printing: the "In tem" button, printer status
 //   violet (data)    = data from Excel / Google Sheet: {{fields}}, row navigator, data badge
 //   amber  (warning) = unsaved changes, cautions
@@ -23,15 +23,18 @@ QtObject {
     readonly property int s6: 32
 
     // ---- shape ----
-    readonly property int radiusSm: 4
-    readonly property int radiusMd: 6
-    readonly property int radiusLg: 10
+    readonly property int radiusSm: 6
+    readonly property int radiusMd: 8
+    readonly property int radiusLg: 12
+    readonly property int radiusXl: 16
     readonly property int controlH: 32          // standard control height
     readonly property int controlHSm: 26
     readonly property int controlHLg: 40        // the main print button
 
     // ---- type ----
-    readonly property string fontFamily: Qt.platform.os === "windows" ? "Segoe UI" : Qt.application.font.family
+    // Windows 11 ships "Segoe UI Variable" (the modern optical-size cut); fall back to Segoe UI, then the system font.
+    readonly property string fontFamily: Qt.fontFamilies().indexOf("Segoe UI Variable Text") >= 0 ? "Segoe UI Variable Text"
+                                       : Qt.platform.os === "windows" ? "Segoe UI" : Qt.application.font.family
     readonly property int fsXs: 11
     readonly property int fsSm: 12
     readonly property int fsBase: 13
@@ -41,29 +44,37 @@ QtObject {
 
     // ---- motion ----
     readonly property int dFast: 120
-    readonly property int dBase: 160
+    readonly property int dBase: 180
+    readonly property int dSlow: 240
+    readonly property int easing: Easing.OutCubic
+
+    // ---- bars ----
+    readonly property int appBarH: 52
+    readonly property int toolBarH: 46
+    readonly property int statusBarH: 30
 
     // ---- neutrals ----
-    readonly property color bg:          dark ? "#0e1116" : "#eef0f3"   // window chrome (bars, rail)
-    readonly property color surface:     dark ? "#171b22" : "#ffffff"   // panels, fields
-    readonly property color surfaceAlt:  dark ? "#1e232c" : "#f6f7f9"   // subtle fills, rail
-    readonly property color canvas:      dark ? "#06080b" : "#cfd4dc"   // design workspace: darker so the white label stands out
-    readonly property color border:      dark ? "#2c323d" : "#dde1e7"   // hairlines between areas
-    readonly property color borderStrong:dark ? "#4b5463" : "#a7afbb"   // input outlines, outlined buttons
-    readonly property color text:        dark ? "#f2f4f7" : "#0f172a"
-    readonly property color textMuted:   dark ? "#c2c8d2" : "#3b4556"   // labels (≈ 9:1 on white)
-    readonly property color textFaint:   dark ? "#8b94a3" : "#6a7383"   // hints, units (≈ 4.8:1 on white)
-    readonly property color hover:       dark ? "#252b35" : "#e9ecf1"
-    readonly property color pressed:     dark ? "#2f3642" : "#dce1e8"
-    readonly property color disabledFg:  dark ? "#5a6475" : "#a3abb8"
+    readonly property color bg:          dark ? "#0f1115" : "#f3f4f7"   // window chrome (bars)
+    readonly property color surface:     dark ? "#171a20" : "#ffffff"   // panels, fields
+    readonly property color surfaceAlt:  dark ? "#1d2128" : "#f7f8fa"   // subtle fills, segmented controls
+    readonly property color canvas:      dark ? "#0a0c10" : "#e4e7ec"   // design workspace: darker so the white label stands out
+    readonly property color canvasDot:   dark ? "#1c2029" : "#d2d6de"   // dot grid on the workspace
+    readonly property color border:      dark ? "#272b34" : "#e3e6eb"   // hairlines between areas
+    readonly property color borderStrong:dark ? "#414855" : "#c3c9d3"   // input outlines, outlined buttons
+    readonly property color text:        dark ? "#f2f4f7" : "#101828"
+    readonly property color textMuted:   dark ? "#c2c8d2" : "#3d4757"   // labels (≈ 9:1 on white)
+    readonly property color textFaint:   dark ? "#8b94a3" : "#667085"   // hints, units (≈ 4.8:1 on white)
+    readonly property color hover:       dark ? "#232731" : "#eef0f4"
+    readonly property color pressed:     dark ? "#2c313c" : "#e2e5eb"
+    readonly property color disabledFg:  dark ? "#565f6e" : "#a6adb9"
 
     // ---- blue: editing / selection ----
-    readonly property color accent:      dark ? "#6f9eff" : "#1d4ed8"
-    readonly property color accentHover: dark ? "#8db2ff" : "#1e40af"
-    readonly property color accentPressed:dark ? "#5585f0" : "#1e3a8a"
-    readonly property color onAccent:    dark ? "#06122e" : "#ffffff"
-    readonly property color accentSoft:  dark ? "#1b2a4d" : "#e3ebff"
-    readonly property color selected:    dark ? "#1f3260" : "#dbe5ff"
+    readonly property color accent:      dark ? "#8b93ff" : "#4f5bf0"   // the Temly indigo (logo, README)
+    readonly property color accentHover: dark ? "#a3a9ff" : "#4048dc"
+    readonly property color accentPressed:dark ? "#747dfa" : "#3539c2"
+    readonly property color onAccent:    dark ? "#0b0d2e" : "#ffffff"
+    readonly property color accentSoft:  dark ? "#1f2350" : "#eef0ff"
+    readonly property color selected:    dark ? "#272c63" : "#e1e4ff"
 
     // ---- green: printing ----
     readonly property color printColor:      dark ? "#3fcf86" : "#15803d"
@@ -82,7 +93,8 @@ QtObject {
     readonly property color warning:     dark ? "#f5b54a" : "#b45309"
     readonly property color warningSoft: dark ? "#3a2a10" : "#fef3c7"
     readonly property color success:     dark ? "#3fcf86" : "#15803d"
-    readonly property color shadow:      dark ? "#99000000" : "#33141c30"
+    readonly property color shadow:      dark ? "#99000000" : "#26141c30"
+    readonly property color shadowSoft:  dark ? "#59000000" : "#14141c30"
 
     // design-surface overlay colours (also drawn on the paper, so they stay the same in both themes)
     readonly property color guideFold:   "#d97706"

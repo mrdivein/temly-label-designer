@@ -5,7 +5,7 @@ import "../theme"
 C.MenuItem {
     id: mi
     property string hint: ""
-    implicitHeight: 32
+    implicitHeight: 34
     leftPadding: Theme.s3; rightPadding: Theme.s3; topPadding: 0; bottomPadding: 0
     font.family: Theme.fontFamily; font.pixelSize: Theme.fsBase
     contentItem: Item {
