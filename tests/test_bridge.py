@@ -78,6 +78,7 @@ def test_inspector_model_updates_in_place_while_editing(app, qapp):
 
 def test_pointer_api_in_millimetres_is_zoom_independent(app, qapp):
     d = app.document
+    d.editor.smart_guides = False          # guides snap within a few screen pixels, which depends on zoom by design
     out = []
     for px_per_mm in (3.78, 11.3, 40.0):
         d.openTemplate("Hang_Tag_50x68.json")
@@ -90,6 +91,7 @@ def test_pointer_api_in_millimetres_is_zoom_independent(app, qapp):
         d.pointerRelease(cx + 2, cy + 1, False)
         out.append((d.cfg["elements"][1]["x"], d.cfg["elements"][1]["y"]))
     assert out[0] == out[1] == out[2]
+    d.editor.smart_guides = True
 
 
 def test_template_save_as_library_and_dirty_flag(app, qapp):

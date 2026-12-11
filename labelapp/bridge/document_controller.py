@@ -8,6 +8,7 @@ import copy
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
+from ..core import autofields
 from ..core.binding import bind_row_to_template
 from ..core.designer_geometry import render_workspace
 from ..core.editor import DOC_CHOICE_KEYS, DOC_NUMBER_KEYS, TYPE_LABELS, LabelEditor
@@ -104,7 +105,16 @@ class DocumentController(QObject):
     def bound_cfg(self):
         """Template with the current data row applied (what is previewed and printed)."""
         row = self.row_provider()
-        return bind_row_to_template(self.cfg, row) if row else normalize_cfg(copy.deepcopy(self.cfg))
+        return bind_row_to_template(self.cfg, row or None)
+
+    def preview_cfg(self):
+        """What the canvas shows: the bound template with label 1 of the job numbered and sample print-time inputs."""
+        row = self.row_provider()
+        cfg = bind_row_to_template(self.cfg, row or None, preview=True)
+        if autofields.has_counter_tokens(cfg):
+            first = 1 + autofields.continued_offset(cfg, self._template_name)
+            cfg = autofields.resolve_counter_tokens(cfg, first, max(1, int(cfg.get('copies', 1))))
+        return cfg
 
     def set_snap(self, mm):
         self.editor.snap_mm = float(mm)
@@ -309,7 +319,7 @@ class DocumentController(QObject):
             self._render_again = True
             return
         try:
-            snapshot = self.bound_cfg()           # deep copy taken on the UI thread; the worker never sees self.cfg
+            snapshot = self.preview_cfg()         # deep copy taken on the UI thread; the worker never sees self.cfg
         except Exception as e:
             self._render_failed(str(e))
             return

@@ -163,13 +163,25 @@ def code128_modules(value):
         pos += wd
     return tuple(bars), pos
 
+CODE128_KINDS = ("code128", "gs1_128")
+
+
+def barcode_data(e):
+    """Data the bars encode: the value itself, or for GS1-128 the FNC1 + AI string."""
+    value = str(e.get("value", "")).strip()
+    if str(e.get("symbology", "code128")).lower() == "gs1_128":
+        from . import gs1
+        return gs1.encode(value)
+    return value
+
+
 def code128_layout(e, w_px, h_px, dpi):
     """Whole-dot Code128 layout for a box of w_px x h_px printer dots.
 
     Returns (mod_px, left_px, bar_h_px, bars). Default 'fill' mode makes the barcode as wide as the box allows
     on a whole number of dots per module, so preview == print and every bar edge sits on a printer dot.
     fit == "module" (or physical) keeps the authored module_width / barcode_height_mm instead."""
-    bars, total = code128_modules(str(e.get("value", "")).strip())
+    bars, total = code128_modules(barcode_data(e))
     if e.get("fit") == "module" or e.get("physical"):
         mod = max(1, int(round(max(0.12, float(e.get("module_width", 0.25))) * dpi / 25.4)))
         while mod > 1 and mod * total > w_px:
@@ -210,6 +222,9 @@ def barcode_text_size(e):
 def barcode_full_code(value, kind):
     """Digits as they print under an EAN/UPC symbol (check digit included)."""
     kind = (kind or "code128").lower()
+    if kind == "gs1_128":
+        from . import gs1
+        return gs1.human_text(value)
     if kind in ("ean13", "ean8", "upca"):
         try:
             return barcode.get_barcode_class(kind)(str(value).strip()).get_fullcode()
@@ -299,7 +314,7 @@ def _draw_element(img, draw, e, cfg, dpi):
         value = str(e.get("value", "")).strip()
         sym = str(e.get("symbology", "code128")).lower()
         dark = None
-        if value and sym == "code128":
+        if value and sym in CODE128_KINDS:
             mod, left, bar_h, bars = code128_layout(e, w, bars_h, dpi)
             by = y + (bars_h - bar_h) // 2
             for off, wd in bars:

@@ -18,7 +18,7 @@ from .template_service import write_template
 
 GALLERY_KEY = "gallery"
 CATEGORIES_FILE = "_categories.json"
-CODE_KINDS = {"code128": "Code 128", "ean13": "EAN-13", "ean8": "EAN-8", "upca": "UPC-A", "code39": "Code 39",
+CODE_KINDS = {"code128": "Code 128", "gs1_128": "GS1-128", "ean13": "EAN-13", "ean8": "EAN-8", "upca": "UPC-A", "code39": "Code 39",
               "itf": "ITF"}
 
 

@@ -214,7 +214,11 @@ class PrintController(QObject):
             printer = self._validated_printer()
             cfg = self._current_cfg()
             row = self.data.current_row_dict()
-            self.service.print_cfg(cfg, printer, row)
+            self.service.begin_job(cfg.get('copies', 1), self.document.cfg, self.document.templateName)
+            try:
+                self.service.print_cfg(cfg, printer, row)
+            finally:
+                self.service.end_job()
             self.service.record_history(cfg, printer, row, "Print Current", self.document.templateName)
             self.message.emit(f"Đã in tem hiện tại ra {printer}")
         except Exception as e:
@@ -226,7 +230,11 @@ class PrintController(QObject):
             printer = self._validated_printer()
             cfg = self._current_cfg()
             row = self.data.current_row_dict()
-            self.service.print_via_driver(cfg, printer, row)
+            self.service.begin_job(cfg.get('copies', 1), self.document.cfg, self.document.templateName)
+            try:
+                self.service.print_via_driver(cfg, printer, row)
+            finally:
+                self.service.end_job()
             self.service.record_history(cfg, printer, row, "Print via Driver/Virtual", self.document.templateName)
             self.message.emit(f"Đã gửi PDF vector qua driver Windows tới {printer}")
         except Exception as e:
@@ -421,6 +429,7 @@ class PrintController(QObject):
         except Exception as e:
             self.error.emit('Print', str(e))
             return
+        self.service.begin_job(sum(max(1, int(q)) for _i, q in jobs), self.document.cfg, self.document.templateName)
         self._batch = {'jobs': list(jobs), 'ids': list(ids) if ids is not None else list(range(len(jobs))), 'done': [],
                        'n': 0, 'failed': 0, 'cancel': False, 'waiting': False, 'printer': printer,
                        'base': self.document.cfg, 'action': action}
@@ -440,12 +449,17 @@ class PrintController(QObject):
         errors, _warnings = self.service.preflight(cfg)
         if errors:
             raise RuntimeError('Preflight: ' + '; '.join(errors[:4]))
-        self.service.print_cfg(cfg, printer, row)
+        self.service.begin_job(cfg['copies'], self.document.cfg, self.document.templateName)
+        try:
+            self.service.print_cfg(cfg, printer, row)
+        finally:
+            self.service.end_job()
         self.service.record_history(cfg, printer, row, action, self.document.templateName)
 
     def _finish_batch(self, text):
         b = self._batch
         self._batch = None
+        self.service.end_job()
         self._busy = False
         self.busyChanged.emit()
         self.message.emit(text)

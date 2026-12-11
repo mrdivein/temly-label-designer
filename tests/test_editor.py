@@ -20,6 +20,7 @@ def centre(ed, i):
 
 
 def test_move_commits_snapped_delta_and_undo_redo(ed):
+    ed.smart_guides = False                              # this test is about the grid step
     x0, y0 = ed.elements[1]["x"], ed.elements[1]["y"]
     cx, cy = centre(ed, 1)
     assert ed.press(cx, cy) == "move"
@@ -36,6 +37,7 @@ def test_move_result_does_not_depend_on_zoom(templates):
     for mpp in (0.05, 0.26, 1.2):                       # very different zoom levels
         e = LabelEditor(templates["Hang_Tag_50x68.json"])
         e.view_mm_per_px = mpp
+        e.smart_guides = False                           # guides snap within screen pixels: zoom dependent by design
         cx, cy = centre(e, 1)
         e.press(cx, cy)
         e.release(cx + 5, cy + 4)

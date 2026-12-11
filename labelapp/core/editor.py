@@ -49,8 +49,8 @@ INSPECTOR_FIELDS = [
     {'key': 'min_font_size', 'label': 'Cỡ nhỏ nhất', 'kind': 'number', 'group': 'Chữ', 'types': {'text'}, 'unit': 'pt'},
     {'key': 'wrap', 'label': 'Xuống dòng', 'kind': 'bool', 'group': 'Chữ', 'types': {'text'}},
     {'key': 'symbology', 'label': 'Loại mã', 'kind': 'choice', 'group': 'Mã vạch', 'types': {'barcode'},
-     'choices': ['code128', 'ean13', 'ean8', 'upca', 'code39', 'itf'],
-     'choice_labels': ['Code 128', 'EAN-13', 'EAN-8', 'UPC-A', 'Code 39', 'ITF (2 of 5)']},
+     'choices': ['code128', 'gs1_128', 'ean13', 'ean8', 'upca', 'code39', 'itf'],
+     'choice_labels': ['Code 128', 'GS1-128', 'EAN-13', 'EAN-8', 'UPC-A', 'Code 39', 'ITF (2 of 5)']},
     {'key': 'crop_height', 'label': 'Cắt chiều cao vạch', 'kind': 'bool', 'group': 'Mã vạch', 'types': {'barcode'}},
     {'key': 'barcode_height_mm', 'label': 'Cao vạch', 'kind': 'number', 'group': 'Mã vạch', 'types': {'barcode'}, 'unit': 'mm'},
     {'key': 'show_text', 'label': 'Hiện số dưới vạch', 'kind': 'bool', 'group': 'Mã vạch', 'types': {'barcode'}},
@@ -124,6 +124,7 @@ class LabelEditor:
         self.clipboard = []
         self.snap_mm = 0.1
         self.view_mm_per_px = 0.26          # updated by the view whenever zoom changes
+        self.smart_guides = True            # snap a moved selection to the edges / centres of other elements
         self.dirty = False
         self._drag = None
 
@@ -546,27 +547,47 @@ class LabelEditor:
             _shift(self.elements[i], dx, dy)
         return 'Centered'
 
+    ALIGN_MODES = ('left', 'hcenter', 'right', 'top', 'vcenter', 'bottom', 'distribute_h', 'distribute_v')
+
     def align_selected(self, mode):
+        """Align the selected elements to each other (left / right / top / bottom / centres), or space them evenly
+        (distribute_h / distribute_v: the outer two stay, the gaps between neighbours become equal)."""
         ids = self._unlocked()
-        if len(ids) < 2:
+        if len(ids) < 2 or (mode.startswith('distribute') and len(ids) < 3):
             return None
         boxes = {i: source_box(self.elements[i]) for i in ids}
+        moves = {}
+        if mode in ('distribute_h', 'distribute_v'):
+            k = 0 if mode == 'distribute_h' else 1
+            order = sorted(ids, key=lambda i: (boxes[i][k], boxes[i][k + 2]))
+            start = boxes[order[0]][k]
+            end = max(boxes[i][k] + boxes[i][k + 2] for i in order)
+            gap = (end - start - sum(boxes[i][k + 2] for i in order)) / (len(order) - 1)
+            pos = start
+            for i in order:
+                dd = pos - boxes[i][k]
+                moves[i] = (dd, 0.0) if k == 0 else (0.0, dd)
+                pos += boxes[i][k + 2] + gap
+        else:
+            bx = list(boxes.values())
+            for i, (x, y, w, h) in boxes.items():
+                if mode == 'left': moves[i] = (min(b[0] for b in bx) - x, 0.0)
+                elif mode == 'right': moves[i] = (max(b[0] + b[2] for b in bx) - (x + w), 0.0)
+                elif mode == 'top': moves[i] = (0.0, min(b[1] for b in bx) - y)
+                elif mode == 'bottom': moves[i] = (0.0, max(b[1] + b[3] for b in bx) - (y + h))
+                elif mode == 'hcenter': moves[i] = (sum(b[0] + b[2] / 2 for b in bx) / len(bx) - (x + w / 2), 0.0)
+                elif mode == 'vcenter': moves[i] = (0.0, sum(b[1] + b[3] / 2 for b in bx) / len(bx) - (y + h / 2))
+                else:
+                    return None
+        if all(abs(dx) < 1e-6 and abs(dy) < 1e-6 for dx, dy in moves.values()):
+            return None
         self.push_undo()
-        if mode == 'left': target = min(b[0] for b in boxes.values())
-        elif mode == 'top': target = min(b[1] for b in boxes.values())
-        elif mode == 'hcenter': target = sum(b[0] + b[2] / 2 for b in boxes.values()) / len(boxes)
-        else: target = sum(b[1] + b[3] / 2 for b in boxes.values()) / len(boxes)
-        for i in ids:
+        for i, (dx, dy) in moves.items():
             e = self.elements[i]
-            x, y, w, h = boxes[i]
-            if mode == 'left': dx, dy = target - x, 0
-            elif mode == 'top': dx, dy = 0, target - y
-            elif mode == 'hcenter': dx, dy = target - (x + w / 2), 0
-            else: dx, dy = 0, target - (y + h / 2)
             e['x'] = self._snap(float(e.get('x', 0)) + dx); e['y'] = self._snap(float(e.get('y', 0)) + dy)
             if 'x2' in e: e['x2'] = self._snap(float(e.get('x2', 0)) + dx)
             if 'y2' in e: e['y2'] = self._snap(float(e.get('y2', 0)) + dy)
-        return 'Aligned'
+        return 'Distributed' if mode.startswith('distribute') else 'Aligned'
 
     def nudge(self, sx, sy, big=False):
         ids = self._unlocked()
@@ -879,6 +900,7 @@ class LabelEditor:
             movable = [i for i in self.selected if not self.elements[i].get('locked', False)]
             if movable:
                 d.update(mode='move', original={i: copy.deepcopy(self.elements[i]) for i in movable})
+                self._prepare_guides(d, movable)
                 return 'move'
             d['mode'] = None
             return 'select'
@@ -893,6 +915,57 @@ class LabelEditor:
     def _drag_delta(self, x, y):
         d = self._drag
         return x - d['start'][0], y - d['start'][1]
+
+    # ---- smart guides: while moving, edges and centres line up with other elements and with the label
+    GUIDE_PX = 6
+
+    def _prepare_guides(self, d, moving):
+        boxes = [outline_bbox(element_outline(self.cfg, self.elements[i])) for i in moving]
+        d['bbox0'] = (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
+        pw = float(self.cfg.get('width_mm', 50)); ph = float(self.cfg.get('height_mm', 68))
+        xs = [(v, 0.0, ph, True) for v in (0.0, pw / 2, pw)]     # (position, span start, span end, is the label)
+        ys = [(v, 0.0, pw, True) for v in (0.0, ph / 2, ph)]
+        skip = set(moving)
+        for i, e in enumerate(self.elements):
+            if i in skip:
+                continue
+            x1, y1, x2, y2 = outline_bbox(element_outline(self.cfg, e))
+            xs += [(v, y1, y2, False) for v in (x1, (x1 + x2) / 2, x2)]
+            ys += [(v, x1, x2, False) for v in (y1, (y1 + y2) / 2, y2)]
+        d['targets'] = (xs, ys)
+
+    def _guide_snap(self, dxm, dym):
+        """Pointer delta corrected so the nearest edge or centre sits exactly on a guide, plus the lines to draw."""
+        d = self._drag
+        if not self.smart_guides or 'targets' not in d:
+            return dxm, dym, []
+        x1, y1, x2, y2 = d['bbox0']
+        thr = self.GUIDE_PX * self.view_mm_per_px
+        xs, ys = d['targets']
+
+        def best(edges, targets):
+            hit = None
+            for ev in edges:
+                for t in targets:
+                    dist = t[0] - ev
+                    if abs(dist) <= thr and (hit is None or abs(dist) < abs(hit[0]) - 1e-9):
+                        hit = (dist, t)
+            return hit
+        hx = best((x1 + dxm, (x1 + x2) / 2 + dxm, x2 + dxm), xs)
+        hy = best((y1 + dym, (y1 + y2) / 2 + dym, y2 + dym), ys)
+        if hx: dxm += hx[0]
+        if hy: dym += hy[0]
+        nx1, ny1, nx2, ny2 = x1 + dxm, y1 + dym, x2 + dxm, y2 + dym
+        lines = []
+        if hx:
+            v = hx[1][0]
+            near = [t for t in xs if abs(t[0] - v) < 1e-6]
+            lines.append({'x1': v, 'y1': min([ny1] + [t[1] for t in near]), 'x2': v, 'y2': max([ny2] + [t[2] for t in near])})
+        if hy:
+            v = hy[1][0]
+            near = [t for t in ys if abs(t[0] - v) < 1e-6]
+            lines.append({'x1': min([nx1] + [t[1] for t in near]), 'y1': v, 'x2': max([nx2] + [t[2] for t in near]), 'y2': v})
+        return dxm, dym, lines
 
     def _rotate_angle(self, x, y, shift):
         d = self._drag
@@ -919,13 +992,15 @@ class LabelEditor:
         els = cfg['elements']
         orig = d['original']
         if mode == 'move':
+            dxm, dym, d['guides'] = self._guide_snap(dxm, dym) if not shift else (dxm, dym, [])
+            snap = self._snap if not d['guides'] else (lambda v: round(float(v), 3))
             for i, o in orig.items():
                 e = els[i]
                 sx, sy = (-dxm, -dym) if fold_for_element(cfg, o) is not None else (dxm, dym)
                 ox = float(o.get('x', 0)); oy = float(o.get('y', 0))
-                e['x'] = self._snap(ox + sx); e['y'] = self._snap(oy + sy)
-                if 'x2' in o: e['x2'] = self._snap(float(o.get('x2', ox)) + sx)
-                if 'y2' in o: e['y2'] = self._snap(float(o.get('y2', oy)) + sy)
+                e['x'] = snap(ox + sx); e['y'] = snap(oy + sy)
+                if 'x2' in o: e['x2'] = snap(float(o.get('x2', ox)) + sx)
+                if 'y2' in o: e['y2'] = snap(float(o.get('y2', oy)) + sy)
             return True
         if mode == 'element_rotate':
             _set_angle(els[self.primary], self._rotate_angle(x, y, shift))
@@ -1023,6 +1098,10 @@ class LabelEditor:
             dxm, dym = self._drag_delta(x, y)
             ghost['text'] = (f'Rotate {scratch["elements"][self.primary].get("angle", 0):g}°' if mode == 'element_rotate'
                              else f'Δ {dxm:+.1f}, {dym:+.1f} mm')
+            if mode == 'move':
+                ghost['guides'] = d.get('guides') or []
+                bb = outline_bbox([p for poly in ghost['polys'] for p in poly])
+                ghost['text'] = f'X {bb[0]:.1f}  ·  Y {bb[1]:.1f} mm'
         elif mode in ('virtual_move', 'virtual_resize'):
             a = scratch['virtual_print_area']
             ghost['area'] = [a['x'], a['y'], a['w'], a['h']]

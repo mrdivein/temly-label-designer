@@ -278,7 +278,7 @@ def save_exact_print_pdf(cfg, path, return_raster=False):
                                  bottom + tsize * 0.2, code)
                     bottom += text_mm * RL_MM
                     h -= text_mm
-                if sym == "code128":
+                if sym in ("code128", "gs1_128"):
                     pdpi = max(1, int(cfg.get("dpi", DEFAULT_DPI)))
                     dot = RL_MM * 25.4 / pdpi                       # one printer dot in points
                     w_px = int(round(w * pdpi / 25.4)); h_px = int(round(h * pdpi / 25.4))
