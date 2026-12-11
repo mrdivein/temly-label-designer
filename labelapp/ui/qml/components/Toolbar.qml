@@ -10,7 +10,7 @@ Panel {
     RowLayout {
         id: row
         anchors.fill: parent
-        anchors.leftMargin: Theme.s4; anchors.rightMargin: Theme.s4
-        spacing: Theme.s2
+        anchors.leftMargin: Theme.s3; anchors.rightMargin: Theme.s3
+        spacing: Theme.s1 + 2
     }
 }

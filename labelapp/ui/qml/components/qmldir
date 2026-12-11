@@ -17,3 +17,6 @@ AppMenuSeparator 1.0 AppMenuSeparator.qml
 BusyIndicator2 1.0 BusyIndicator2.qml
 PaletteTile 1.0 PaletteTile.qml
 RailButton 1.0 RailButton.qml
+Icon 1.0 Icon.qml
+ToolButton2 1.0 ToolButton2.qml
+SegmentedTab 1.0 SegmentedTab.qml

@@ -6,7 +6,7 @@ import "../theme"
 import "../components"
 import "../dialogs"
 
-// Left side: a tool rail (Mẫu · Chèn · Dữ liệu · Lớp) and the panel of the active tool.
+// Left side: segmented tabs (Mẫu · Chèn · Dữ liệu · Lớp) on top and the panel of the active tab below.
 Panel {
     id: p
     borderRight: true
@@ -25,6 +25,15 @@ Panel {
     function focusScan() { tab = tabData; dataTab.focusScan() }
 
     function showData() { tab = tabData }
+    // "Biểu tượng" in the top tool bar: open the insert palette scrolled to the symbol tiles
+    function showSymbols() {
+        tab = 1
+        Qt.callLater(function() {
+            var f = ins.contentItem
+            symScroll.to = Math.max(0, Math.min(symHeader.y - Theme.s2, f.contentHeight - f.height))
+            symScroll.restart()
+        })
+    }
 
     // A symbol tile appends to the selected text element; with no text selected it becomes a new text element.
     function insertSymbol(s) {
@@ -34,29 +43,47 @@ Panel {
             Doc.addText(s)
     }
 
-    RowLayout {
+    ColumnLayout {
         anchors.fill: parent
         spacing: 0
 
-        // ---------------- tool rail ----------------
+        // ---------------- segmented tabs (were a vertical rail; now on top, like the rest of the tools) ----------------
         Rectangle {
-            Layout.fillHeight: true; Layout.preferredWidth: 72
-            color: Theme.surfaceAlt
-            Rectangle { anchors.right: parent.right; width: 1; height: parent.height; color: Theme.border }
-            Column {
-                anchors.top: parent.top; anchors.topMargin: Theme.s2
-                width: parent.width
-                RailButton { width: parent.width; glyph: "▦"; text: qsTr("Mẫu"); active: p.tab === 0; onClicked: p.tab = 0 }
-                RailButton { width: parent.width; glyph: "＋"; text: qsTr("Chèn"); active: p.tab === 1; onClicked: p.tab = 1 }
-                RailButton { width: parent.width; glyph: "☷"; text: qsTr("Dữ liệu"); active: p.tab === 2; badge: Data.rowCount; badgeColor: Theme.data; onClicked: p.tab = 2 }
-                RailButton { width: parent.width; glyph: "≡"; text: qsTr("Lớp"); active: p.tab === 3; badge: list.count; onClicked: p.tab = 3 }
+            id: seg
+            Layout.fillWidth: true; Layout.margins: Theme.s2; Layout.bottomMargin: Theme.s1
+            Layout.preferredHeight: 38
+            radius: Theme.radiusMd; color: Theme.surfaceAlt; border.width: 1; border.color: Theme.border
+            readonly property real cellW: (width - 6) / 4
+            // the active segment's card slides between tabs
+            Rectangle {
+                x: 3 + p.tab * seg.cellW; y: 3; width: seg.cellW; height: seg.height - 6
+                radius: Theme.radiusSm; color: Theme.surface
+                border.width: 1; border.color: Theme.border
+                Behavior on x { NumberAnimation { duration: Theme.dBase; easing.type: Easing.OutCubic } }
+                Rectangle { z: -1; anchors.fill: parent; anchors.topMargin: 1; anchors.bottomMargin: -1; radius: parent.radius; color: Theme.shadowSoft }
+            }
+            Row {
+                x: 3; y: 3
+                SegmentedTab { width: seg.cellW; height: seg.height - 6; iconName: "template"; text: qsTr("Mẫu"); active: p.tab === 0; onClicked: p.tab = 0 }
+                SegmentedTab { width: seg.cellW; height: seg.height - 6; iconName: "plus"; text: qsTr("Chèn"); active: p.tab === 1; onClicked: p.tab = 1 }
+                SegmentedTab { width: seg.cellW; height: seg.height - 6; iconName: "data"; text: qsTr("Dữ liệu"); active: p.tab === 2; badge: Data.rowCount; badgeColor: Theme.data; onClicked: p.tab = 2 }
+                SegmentedTab { width: seg.cellW; height: seg.height - 6; iconName: "layers"; text: qsTr("Lớp"); active: p.tab === 3; badge: list.count; badgeColor: Theme.accent; onClicked: p.tab = 3 }
             }
         }
 
         StackLayout {
+            id: stack
             Layout.fillWidth: true; Layout.fillHeight: true
-            Layout.preferredWidth: 0          // take exactly the space left of the rail (never the pages' implicit width)
+            Layout.preferredWidth: 0          // take exactly the panel width (never the pages' implicit width)
             currentIndex: p.tab
+            // switching tabs: the new page settles in with a short fade/slide instead of popping
+            onCurrentIndexChanged: tabIn.restart()
+            ParallelAnimation {
+                id: tabIn
+                NumberAnimation { target: stack; property: "opacity"; from: 0.0; to: 1; duration: Theme.dBase; easing.type: Easing.OutCubic }
+                NumberAnimation { target: stackShift; property: "y"; from: 6; to: 0; duration: Theme.dBase; easing.type: Easing.OutCubic }
+            }
+            transform: Translate { id: stackShift }
 
             // ---------------- Mẫu (templates) ----------------
             ColumnLayout {
@@ -101,6 +128,7 @@ Panel {
             // ---------------- Chèn (insert palette) ----------------
             C.ScrollView {
                 id: ins
+                NumberAnimation { id: symScroll; target: ins.contentItem; property: "contentY"; duration: Theme.dSlow; easing.type: Easing.OutCubic }
                 contentWidth: availableWidth
                 clip: true
                 C.ScrollBar.horizontal.policy: C.ScrollBar.AlwaysOff
@@ -153,7 +181,7 @@ Panel {
                         }
                     }
 
-                    SectionHeader { text: qsTr("Biểu tượng"); Layout.fillWidth: true; Layout.leftMargin: Theme.s3; Layout.rightMargin: Theme.s3; Layout.topMargin: Theme.s2 }
+                    SectionHeader { id: symHeader; text: qsTr("Biểu tượng"); Layout.fillWidth: true; Layout.leftMargin: Theme.s3; Layout.rightMargin: Theme.s3; Layout.topMargin: Theme.s2 }
                     Text { text: qsTr("Hàng dễ vỡ, tem niêm phong, QC… In đen trắng sắc nét, kéo góc để đổi cỡ."); Layout.fillWidth: true
                         Layout.leftMargin: Theme.s3; Layout.rightMargin: Theme.s3; wrapMode: Text.Wrap
                         font.family: Theme.fontFamily; font.pixelSize: Theme.fsSm; color: Theme.textFaint }
@@ -238,10 +266,10 @@ Panel {
                     spacing: Theme.s1
                     Text { text: qsTr("Các lớp trên tem"); Layout.fillWidth: true
                         font.family: Theme.fontFamily; font.pixelSize: Theme.fsLg; font.weight: Font.DemiBold; color: Theme.text }
-                    IconButton { text: "↑"; tip: qsTr("Đưa lớp lên trên"); enabled: Doc.selectionCount === 1; onClicked: Doc.reorder(-1) }
-                    IconButton { text: "↓"; tip: qsTr("Đưa lớp xuống dưới"); enabled: Doc.selectionCount === 1; onClicked: Doc.reorder(1) }
-                    IconButton { text: "⧉"; tip: qsTr("Nhân bản (Ctrl+D)"); enabled: Doc.selectionCount > 0; onClicked: Doc.duplicateSelected() }
-                    IconButton { text: "✕"; danger: true; tip: qsTr("Xoá (Del)"); enabled: Doc.selectionCount > 0; onClicked: Doc.deleteSelected() }
+                    IconButton { iconName: "up"; tip: qsTr("Đưa lớp lên trên"); enabled: Doc.selectionCount === 1; onClicked: Doc.reorder(-1) }
+                    IconButton { iconName: "down"; tip: qsTr("Đưa lớp xuống dưới"); enabled: Doc.selectionCount === 1; onClicked: Doc.reorder(1) }
+                    IconButton { iconName: "duplicate"; tip: qsTr("Nhân bản (Ctrl+D)"); enabled: Doc.selectionCount > 0; onClicked: Doc.duplicateSelected() }
+                    IconButton { iconName: "trash"; danger: true; tip: qsTr("Xoá (Del)"); enabled: Doc.selectionCount > 0; onClicked: Doc.deleteSelected() }
                 }
                 Separator { Layout.fillWidth: true }
                 ListView {

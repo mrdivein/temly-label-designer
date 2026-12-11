@@ -75,7 +75,39 @@ Item {
         panX = sx - mx * pxPerMm
         panY = sy - my * pxPerMm
     }
-    function zoomBy(f) { setZoomAt(zoom * f, (width + rulerSize) / 2, (height + rulerSize) / 2) }
+    function zoomBy(f) { animateZoom(zoom * f, (width + rulerSize) / 2, (height + rulerSize) / 2) }
+    // Button / keyboard zoom glides to the new scale around the same point instead of jumping.
+    property real _zoomFrom: 1
+    property real _zoomTo: 1
+    property point _zoomAt: Qt.point(0, 0)
+    property real zoomT: 1
+    onZoomTChanged: if (zoomAnim.running) setZoomAt(_zoomFrom * Math.pow(_zoomTo / _zoomFrom, zoomT), _zoomAt.x, _zoomAt.y)
+    NumberAnimation { id: zoomAnim; target: view; property: "zoomT"; from: 0; to: 1; duration: Theme.dSlow; easing.type: Easing.OutCubic }
+    function animateZoom(z, sx, sy) {
+        z = Math.max(0.1, Math.min(16, z))
+        zoomAnim.stop(); panAnim.stop()
+        _zoomFrom = zoom; _zoomTo = z; _zoomAt = Qt.point(sx, sy)
+        if (Math.abs(z - zoom) < 1e-6) return
+        zoomAnim.start()
+    }
+    // "Vừa khung" / Ctrl+0: same fit as fit(), but animated
+    ParallelAnimation {
+        id: panAnim
+        property real z: 1; property real px: 0; property real py: 0
+        NumberAnimation { target: view; property: "zoom"; to: panAnim.z; duration: Theme.dSlow; easing.type: Easing.OutCubic }
+        NumberAnimation { target: view; property: "panX"; to: panAnim.px; duration: Theme.dSlow; easing.type: Easing.OutCubic }
+        NumberAnimation { target: view; property: "panY"; to: panAnim.py; duration: Theme.dSlow; easing.type: Easing.OutCubic }
+        onFinished: view.autoFit = true
+    }
+    function fitAnimated() {
+        zoomAnim.stop(); panAnim.stop()
+        var z0 = zoom, x0 = panX, y0 = panY
+        fit()
+        if (!autoFit) return                               // nothing to fit yet
+        panAnim.z = zoom; panAnim.px = panX; panAnim.py = panY
+        zoom = z0; panX = x0; panY = y0
+        panAnim.start()
+    }
     function fit() {
         var p = Doc.paperRect
         // Free area: 40 px around the label, plus the floating zoom bar's height kept clear at the bottom.
@@ -89,9 +121,13 @@ Item {
         panY = rulerSize + padTop + (ah - p.h * pxPerMm) / 2 - p.y * pxPerMm
         autoFit = true
     }
-    function actualSize() { setZoomAt(1.0, (width + rulerSize) / 2, (height + rulerSize) / 2) }
+    function actualSize() { animateZoom(1.0, (width + rulerSize) / 2, (height + rulerSize) / 2) }
 
-    onPxPerMmChanged: { Doc.setViewScale(pxPerMm); Qt.callLater(updateSelBox) }
+    // Handle sizes / hit tolerances in Python depend on the zoom, but the overlay geometry is in mm and already
+    // follows the view: tell Python at most every 50 ms while zooming instead of on every wheel step / frame.
+    onPxPerMmChanged: { if (!scaleSync.running) scaleSync.start(); Qt.callLater(updateSelBox) }
+    Timer { id: scaleSync; interval: 50; onTriggered: Doc.setViewScale(view.pxPerMm) }
+    Component.onCompleted: Doc.setViewScale(pxPerMm)
     // The label stays fitted to the view (window resize, panel changes, first layout) until the user zooms or pans;
     // "Fit" / Ctrl+0 turns this back on. Width and height arrive separately at start-up, so both re-arm the fit.
     property bool autoFit: true
@@ -103,6 +139,24 @@ Item {
     Timer { id: fitTimer; interval: 0; onTriggered: view.fit() }
 
     Rectangle { anchors.fill: parent; color: Theme.canvas }
+    // Dot grid on the workspace. Painted once per size/theme; panning only slides it (modulo the dot pitch), so it
+    // moves with the label at no cost.
+    Canvas {
+        id: dots
+        readonly property int pitch: 20
+        x: ((view.panX % pitch) + pitch) % pitch - pitch
+        y: ((view.panY % pitch) + pitch) % pitch - pitch
+        width: view.width + pitch * 2; height: view.height + pitch * 2
+        renderStrategy: Canvas.Cooperative
+        property color col: Theme.canvasDot
+        onColChanged: requestPaint()
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
+        onPaint: {
+            var g = getContext("2d"); g.reset(); g.fillStyle = col
+            for (var yy = 0; yy < height; yy += pitch) for (var xx = 0; xx < width; xx += pitch) g.fillRect(xx, yy, 1.5, 1.5)
+        }
+    }
 
     Item {
     id: content
@@ -113,11 +167,16 @@ Item {
         origin.y: view.toScreenY(view.paper.y + view.paper.h / 2)
     }
 
-    // ---- paper shadow + rendered label (physical position) ----
+    // ---- paper shadow (two soft layers) + rendered label (physical position) ----
     Rectangle {
-        x: view.toScreenX(view.paper.x) - 2; y: view.toScreenY(view.paper.y) + 3
-        width: view.paper.w * view.pxPerMm + 4; height: view.paper.h * view.pxPerMm + 1
-        color: Theme.shadow; radius: 2
+        x: view.toScreenX(view.paper.x) - 6; y: view.toScreenY(view.paper.y) - 2
+        width: view.paper.w * view.pxPerMm + 12; height: view.paper.h * view.pxPerMm + 14
+        color: Theme.shadowSoft; radius: 8
+    }
+    Rectangle {
+        x: view.toScreenX(view.paper.x) - 1; y: view.toScreenY(view.paper.y) + 1
+        width: view.paper.w * view.pxPerMm + 2; height: view.paper.h * view.pxPerMm + 3
+        color: Theme.shadow; radius: 3
     }
     Rectangle {                     // the physical paper; the render below is transparent where it is blank
         x: view.toScreenX(view.paper.x); y: view.toScreenY(view.paper.y)
@@ -136,23 +195,42 @@ Item {
     }   // content
 
     // ---- overlay: element bounds, selection, handles, print area, fold ----
+    // Smoothness: while panning / zooming the last painted overlay is moved and scaled on the GPU (an exact affine map
+    // of screen = pan + mm * scale), and the CPU repaint runs at most every 50 ms instead of on every mouse move.
+    // The drag ghost has its own canvas, so dragging an element no longer repaints this one either.
     Canvas {
         id: overlayCanvas
-        anchors.fill: parent
+        // painted with a margin around the view, so a pan uncovers already drawn overlay instead of a blank strip
+        readonly property int margin: 120
+        x: -margin; y: -margin
+        width: view.width + margin * 2; height: view.height + margin * 2
         renderStrategy: Canvas.Cooperative   // Threaded could drop repaint requests after many drag/rotate updates -> frame vanished
+        property real paintedPanX: view.panX
+        property real paintedPanY: view.panY
+        property real paintedScale: view.pxPerMm
+        readonly property real k: paintedScale > 0 ? view.pxPerMm / paintedScale : 1
+        transform: [
+            Scale { xScale: overlayCanvas.k; yScale: overlayCanvas.k },
+            Translate { x: view.panX - (overlayCanvas.paintedPanX + overlayCanvas.margin) * overlayCanvas.k + overlayCanvas.margin
+                        y: view.panY - (overlayCanvas.paintedPanY + overlayCanvas.margin) * overlayCanvas.k + overlayCanvas.margin }
+        ]
+        function viewMoved() { if (!viewRepaint.running) viewRepaint.start() }
+        Timer { id: viewRepaint; interval: 50; onTriggered: overlayCanvas.requestPaint() }
         onAvailableChanged: if (available) requestPaint()
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()
-        Connections { target: Doc; function onOverlayChanged() { overlayCanvas.requestPaint() } function onGhostChanged() { overlayCanvas.requestPaint() } }
+        Connections { target: Doc; function onOverlayChanged() { overlayCanvas.requestPaint() } }
         property var theme: Theme.dark
         onThemeChanged: requestPaint()
-        Connections { target: view; function onPanXChanged() { overlayCanvas.requestPaint() } function onPanYChanged() { overlayCanvas.requestPaint() }
-            function onPxPerMmChanged() { overlayCanvas.requestPaint() } function onOvChanged() { overlayCanvas.requestPaint() }
+        Connections { target: view; function onPanXChanged() { overlayCanvas.viewMoved() } function onPanYChanged() { overlayCanvas.viewMoved() }
+            function onPxPerMmChanged() { overlayCanvas.viewMoved() } function onOvChanged() { overlayCanvas.requestPaint() }
             function onHoverIndexChanged() { overlayCanvas.requestPaint() } function onShowBoundsChanged() { overlayCanvas.requestPaint() }
-            function onViewRotationChanged() { overlayCanvas.requestPaint() } function onWidthChanged() { overlayCanvas.requestPaint() } function onHeightChanged() { overlayCanvas.requestPaint() } }
+            function onViewRotationChanged() { overlayCanvas.requestPaint() } }
         onPaint: {
             var g = getContext("2d")
             g.reset()
+            paintedPanX = view.panX; paintedPanY = view.panY; paintedScale = view.pxPerMm
+            g.translate(margin, margin)                 // draw in view coordinates
             var o = view.ov
             if (!o || !o.elements) return
             var s = view.pxPerMm
@@ -244,7 +322,9 @@ Item {
         anchors.fill: parent
         renderStrategy: Canvas.Cooperative
         Connections { target: Doc; function onGhostChanged() { ghostCanvas.requestPaint() } }
-        Connections { target: view; function onPanXChanged() { ghostCanvas.requestPaint() } function onPanYChanged() { ghostCanvas.requestPaint() } function onPxPerMmChanged() { ghostCanvas.requestPaint() } function onViewRotationChanged() { ghostCanvas.requestPaint() } }
+        readonly property bool live: Doc.ghost && Doc.ghost.mode ? true : false
+        function viewMoved() { if (live) requestPaint() }      // nothing to move when no drag is in progress
+        Connections { target: view; function onPanXChanged() { ghostCanvas.viewMoved() } function onPanYChanged() { ghostCanvas.viewMoved() } function onPxPerMmChanged() { ghostCanvas.viewMoved() } function onViewRotationChanged() { ghostCanvas.viewMoved() } }
         onPaint: {
             var g = getContext("2d"); g.reset()
             var gh = Doc.ghost
@@ -362,6 +442,7 @@ Item {
         onPressed: (mouse) => {
             forceActiveFocus()
             if (mouse.button === Qt.MiddleButton || view.spaceDown) {
+                zoomAnim.stop(); panAnim.stop()
                 panning = true; panStart = Qt.point(mouse.x, mouse.y); panOrigin = Qt.point(view.panX, view.panY); return
             }
             var p = mm(mouse)
@@ -390,6 +471,7 @@ Item {
             if (i >= 0 && Doc.elementType(i) === "text") view.editTextRequested(i)
         }
         onWheel: (wheel) => {
+            zoomAnim.stop(); panAnim.stop()
             if (wheel.modifiers & Qt.ControlModifier) {
                 view.setZoomAt(view.zoom * Math.pow(1.0015, wheel.angleDelta.y), wheel.x + view.rulerSize, wheel.y + view.rulerSize)
             } else if (wheel.modifiers & Qt.ShiftModifier) {
@@ -429,51 +511,53 @@ Item {
     Connections { target: Doc; function onSelectionChanged() { Qt.callLater(view.updateSelBox) } }
     readonly property int selFirst: Doc.selectionCount > 0 ? Doc.selection[0] : -1
     readonly property bool selText: Doc.selectionCount === 1 && Doc.elementType(selFirst) === "text"
+    readonly property bool selEditable: Doc.selectionCount > 0 && !Doc.selectionLocked
 
     Rectangle {
         id: ctxBar
         objectName: "ctxBar"
-        visible: view.selBox !== null && view.dragMode === "" && !pointer.panning
+        readonly property bool wanted: view.selBox !== null && view.dragMode === "" && !pointer.panning
+        visible: opacity > 0
+        opacity: wanted ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: Theme.dFast; easing.type: Easing.OutCubic } }
         readonly property real gap: 40                      // clears the rotate knob above the selection
-        x: view.selBox ? Math.max(view.rulerSize + 4, Math.min(view.width - width - 4, view.selBox.x + view.selBox.w / 2 - width / 2)) : 0
+        x: view.selBox ? Math.max(view.rulerSize + 4, Math.min(view.width - width - 4, view.selBox.x + view.selBox.w / 2 - width / 2)) : x
         y: {
-            if (!view.selBox) return 0
+            if (!view.selBox) return y
             var above = view.selBox.y - height - gap
             if (above >= view.rulerSize + 4) return above
             return Math.min(view.height - height - viewControls.height - Theme.s5, view.selBox.y + view.selBox.h + 14)
         }
-        width: ctxRow.implicitWidth + Theme.s1 * 2; height: 40; radius: Theme.radiusLg
-        color: Theme.surface; border.width: 1; border.color: Theme.borderStrong
-        Rectangle { z: -1; anchors.fill: parent; anchors.topMargin: 3; anchors.bottomMargin: -3; radius: parent.radius; color: Theme.shadow; opacity: 0.6 }
+        width: ctxRow.implicitWidth + Theme.s1 * 2 + 2; height: 42; radius: Theme.radiusLg
+        color: Theme.surface; border.width: 1; border.color: Theme.border
+        Rectangle { z: -1; anchors.fill: parent; anchors.topMargin: 4; anchors.bottomMargin: -4; radius: parent.radius; color: Theme.shadowSoft }
+        Rectangle { z: -1; anchors.fill: parent; anchors.topMargin: 1; anchors.bottomMargin: -1; radius: parent.radius; color: Theme.shadow; opacity: 0.5 }
         Row {
             id: ctxRow
             anchors.centerIn: parent; spacing: 1
-            IconButton { visible: view.selText; text: "✎"; tip: qsTr("Sửa chữ (nhấp đúp)"); onClicked: view.editTextRequested(view.selFirst) }
+            IconButton { visible: view.selText; iconName: "edit"; tip: qsTr("Sửa chữ (nhấp đúp)"); onClicked: view.editTextRequested(view.selFirst) }
             IconButton { visible: view.selText; text: "A−"; tip: qsTr("Giảm cỡ chữ 1 pt"); onClicked: Doc.changeFontSize(-5) }
             IconButton { visible: view.selText; text: "A+"; tip: qsTr("Tăng cỡ chữ 1 pt"); onClicked: Doc.changeFontSize(5) }
             IconButton { visible: view.selText; text: "B"; font.bold: true; tip: qsTr("In đậm")
                 active: { var dep = view.ov; return view.selText && Doc.elementBold(view.selFirst) }   // overlay changes on every commit
                 onClicked: Doc.setProp("bold", !Doc.elementBold(view.selFirst)) }
             Separator { visible: view.selText; vertical: true; anchors.verticalCenter: parent.verticalCenter }
-            AppButton { visible: Doc.canGroup; text: qsTr("Nhóm"); compact: true; anchors.verticalCenter: parent.verticalCenter; onClicked: Doc.groupSelected()
-                C.ToolTip.visible: hovered; C.ToolTip.text: qsTr("Nhóm các phần tử đang chọn (Ctrl+G)"); C.ToolTip.delay: 500 }
-            AppButton { visible: Doc.canUngroup; text: qsTr("Bỏ nhóm"); compact: true; anchors.verticalCenter: parent.verticalCenter; onClicked: Doc.ungroupSelected()
-                C.ToolTip.visible: hovered; C.ToolTip.text: qsTr("Bỏ nhóm (Ctrl+Shift+G)"); C.ToolTip.delay: 500 }
-            IconButton { text: "⧉"; tip: qsTr("Nhân bản (Ctrl+D)"); onClicked: Doc.duplicateSelected() }
-            IconButton { text: "↺"; tip: Doc.selectionCount > 1 ? qsTr("Xoay cả khối −90°") : "Xoay −90°"; onClicked: Doc.rotateBy(-90) }
-            IconButton { text: "↻"; tip: Doc.selectionCount > 1 ? qsTr("Xoay cả khối 90°") : "Xoay 90°"; onClicked: Doc.rotateBy(90) }
-            IconButton { text: "⇔"; tip: qsTr("Căn giữa theo chiều ngang của tem"); onClicked: Doc.centerOnLabel("h") }
-            IconButton { text: "⇕"; tip: qsTr("Căn giữa theo chiều dọc của tem"); onClicked: Doc.centerOnLabel("v") }
-            IconButton { visible: Doc.selectionCount === 1; text: "▲"; tip: qsTr("Đưa lớp lên"); onClicked: Doc.reorder(-1) }
-            IconButton { visible: Doc.selectionCount === 1; text: "▼"; tip: qsTr("Đưa lớp xuống"); onClicked: Doc.reorder(1) }
+            IconButton { iconName: "duplicate"; tip: qsTr("Nhân bản (Ctrl+D)"); onClicked: Doc.duplicateSelected() }
+            IconButton { iconName: "rotl"; enabled: view.selEditable; tip: Doc.selectionCount > 1 ? qsTr("Xoay cả khối −90°") : "Xoay −90°"; onClicked: Doc.rotateBy(-90) }
+            IconButton { iconName: "rotr"; enabled: view.selEditable; tip: Doc.selectionCount > 1 ? qsTr("Xoay cả khối 90°") : "Xoay 90°"; onClicked: Doc.rotateBy(90) }
+            IconButton { iconName: "centerh"; enabled: view.selEditable; tip: qsTr("Căn giữa theo chiều ngang của tem"); onClicked: Doc.centerOnLabel("h") }
+            IconButton { iconName: "centerv"; enabled: view.selEditable; tip: qsTr("Căn giữa theo chiều dọc của tem"); onClicked: Doc.centerOnLabel("v") }
+            IconButton { visible: Doc.selectionCount === 1; iconName: "up"; tip: qsTr("Đưa lớp lên"); onClicked: Doc.reorder(-1) }
+            IconButton { visible: Doc.selectionCount === 1; iconName: "down"; tip: qsTr("Đưa lớp xuống"); onClicked: Doc.reorder(1) }
+            IconButton { visible: Doc.canGroup; iconName: "group"; tip: qsTr("Nhóm các phần tử đang chọn (Ctrl+G)"); onClicked: Doc.groupSelected() }
+            IconButton { visible: Doc.canUngroup; iconName: "ungroup"; tip: qsTr("Bỏ nhóm (Ctrl+Shift+G)"); onClicked: Doc.ungroupSelected() }
             Separator { vertical: true; anchors.verticalCenter: parent.verticalCenter }
-            IconButton { text: Doc.selectionLocked ? "🔒" : "🔓"; active: Doc.selectionLocked; tip: Doc.selectionLocked ? qsTr("Mở khoá") : qsTr("Khoá vị trí")
+            IconButton { iconName: Doc.selectionLocked ? "lock" : "unlock"; active: Doc.selectionLocked; tip: Doc.selectionLocked ? qsTr("Mở khoá") : qsTr("Khoá vị trí")
                 onClicked: Doc.setLocked(!Doc.selectionLocked) }
-            AppButton { text: Doc.selectionPrinted ? qsTr("In") : qsTr("Không in"); compact: true; kind: Doc.selectionPrinted ? "secondary" : "danger"; anchors.verticalCenter: parent.verticalCenter
-                onClicked: Doc.setPrinted(!Doc.selectionPrinted)
-                C.ToolTip.visible: hovered; C.ToolTip.delay: 500
-                C.ToolTip.text: Doc.selectionPrinted ? qsTr("Đang in — bấm để không in phần đã chọn (vẫn giữ trên tem)") : qsTr("Không in — bấm để in lại phần đã chọn") }
-            IconButton { text: "✕"; danger: true; tip: qsTr("Xoá (Del)"); enabled: !Doc.selectionLocked; onClicked: Doc.deleteSelected() }
+            IconButton { iconName: Doc.selectionPrinted ? "printer" : "noprint"; danger: true; active: !Doc.selectionPrinted
+                tip: Doc.selectionPrinted ? qsTr("Đang in — bấm để không in phần đã chọn (vẫn giữ trên tem)") : qsTr("Không in — bấm để in lại phần đã chọn")
+                onClicked: Doc.setPrinted(!Doc.selectionPrinted) }
+            IconButton { iconName: "trash"; danger: true; tip: qsTr("Xoá (Del)"); enabled: !Doc.selectionLocked; onClicked: Doc.deleteSelected() }
         }
     }
 
@@ -501,30 +585,33 @@ Item {
     Rectangle {
         id: viewControls
         anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: Theme.s4
-        width: zoomRow.implicitWidth + Theme.s2 * 2; height: 38; radius: Theme.radiusMd
-        color: Theme.surface; border.width: 1; border.color: Theme.borderStrong
+        width: zoomRow.implicitWidth + Theme.s2 * 2; height: 40; radius: Theme.radiusLg
+        color: Theme.surface; border.width: 1; border.color: Theme.border
+        Rectangle { z: -1; anchors.fill: parent; anchors.topMargin: 2; anchors.bottomMargin: -4; anchors.leftMargin: -1; anchors.rightMargin: -1
+            radius: parent.radius + 1; color: Theme.shadowSoft }
         Row {
             id: zoomRow
             anchors.centerIn: parent; spacing: 2
-            IconButton { text: "−"; tip: qsTr("Thu nhỏ (Ctrl+−)"); width: 28; height: 28; onClicked: view.zoomBy(1 / 1.25) }
+            IconButton { iconName: "zoomout"; tip: qsTr("Thu nhỏ (Ctrl+−)"); width: 30; height: 30; onClicked: view.zoomBy(1 / 1.25) }
             C.Button {
                 id: zoomLabel
-                width: 56; height: 28; flat: true; padding: 0
+                width: 56; height: 30; flat: true; padding: 0
                 contentItem: Text { text: Math.round(view.zoom * 100) + "%"; font.family: Theme.fontFamily; font.pixelSize: Theme.fsSm
-                    font.weight: Font.Medium; color: Theme.text; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                background: Rectangle { radius: Theme.radiusSm; color: zoomLabel.hovered ? Theme.hover : "transparent" }
+                    font.weight: Font.DemiBold; font.features: { "tnum": 1 }; color: Theme.text; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                background: Rectangle { radius: Theme.radiusSm; color: zoomLabel.hovered ? Theme.hover : "transparent"
+                    Behavior on color { ColorAnimation { duration: Theme.dFast } } }
                 hoverEnabled: true
                 onClicked: view.actualSize()
                 C.ToolTip.visible: hovered; C.ToolTip.text: qsTr("Kích thước thật (100% = đúng milimét)"); C.ToolTip.delay: 500
             }
-            IconButton { text: "+"; tip: qsTr("Phóng to (Ctrl+=)"); width: 28; height: 28; onClicked: view.zoomBy(1.25) }
+            IconButton { iconName: "zoomin"; tip: qsTr("Phóng to (Ctrl+=)"); width: 30; height: 30; onClicked: view.zoomBy(1.25) }
             Separator { vertical: true; anchors.verticalCenter: parent.verticalCenter }
-            AppButton { text: qsTr("Vừa khung"); kind: "ghost"; compact: true; onClicked: view.fit(); anchors.verticalCenter: parent.verticalCenter }
+            IconButton { iconName: "fit"; tip: qsTr("Vừa khung") + " (Ctrl+0)"; width: 30; height: 30; onClicked: view.fitAnimated() }
             Separator { vertical: true; anchors.verticalCenter: parent.verticalCenter }
-            IconButton { text: "▭"; tip: qsTr("Hiện khung bao các phần tử"); active: view.showBounds; width: 28; height: 28; onClicked: view.showBounds = !view.showBounds }
-            IconButton { text: "⟳"; tip: view.rotated ? qsTr("Xoay góc nhìn 90° (đang ") + view.viewRotation + qsTr("°; chỉ để xem, bản in không đổi)") : qsTr("Xoay góc nhìn 90° (chỉ để xem, bản in không đổi)")
-                active: view.rotated; width: 28; height: 28; onClicked: view.rotateView() }
-            IconButton { text: "⌗"; tip: qsTr("Thước đo"); active: view.showRulers; width: 28; height: 28; onClicked: view.showRulers = !view.showRulers }
+            IconButton { iconName: "bounds"; tip: qsTr("Hiện khung bao các phần tử"); active: view.showBounds; width: 30; height: 30; onClicked: view.showBounds = !view.showBounds }
+            IconButton { iconName: "rotview"; tip: view.rotated ? qsTr("Xoay góc nhìn 90° (đang ") + view.viewRotation + qsTr("°; chỉ để xem, bản in không đổi)") : qsTr("Xoay góc nhìn 90° (chỉ để xem, bản in không đổi)")
+                active: view.rotated; width: 30; height: 30; onClicked: view.rotateView() }
+            IconButton { iconName: "ruler"; tip: qsTr("Thước đo"); active: view.showRulers; width: 30; height: 30; onClicked: view.showRulers = !view.showRulers }
         }
     }
 }

@@ -9,6 +9,7 @@ C.Button {
     property bool compact: false
     property bool large: false
     property string glyph: ""          // optional leading glyph
+    property string iconName: ""       // optional leading line icon (Theme Icons); wins over glyph
     readonly property bool filled: kind === "primary" || kind === "print"
     implicitHeight: large ? Theme.controlHLg : compact ? Theme.controlHSm : Theme.controlH
     implicitWidth: Math.max(compact ? 28 : 64, contentItem.implicitWidth + (compact ? Theme.s3 : Theme.s4) * 2)
@@ -37,17 +38,33 @@ C.Button {
             visible: b.visualFocus; opacity: 0.7
         }
     }
-    contentItem: Text {
-        text: b.glyph.length ? b.glyph + "  " + b.text : b.text
-        font.family: Theme.fontFamily
-        font.pixelSize: b.large ? Theme.fsMd : Theme.fsBase
-        font.weight: b.filled ? Font.DemiBold : Font.Medium
-        color: !b.enabled ? Theme.disabledFg
-             : b.kind === "primary" ? Theme.onAccent
-             : b.kind === "print" ? Theme.onPrint
-             : b.kind === "danger" ? Theme.danger
-             : b.kind === "data" ? Theme.data : Theme.text
-        horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-        elide: Text.ElideRight
+    readonly property color fgColor: !enabled ? Theme.disabledFg
+             : kind === "primary" ? Theme.onAccent
+             : kind === "print" ? Theme.onPrint
+             : kind === "danger" ? Theme.danger
+             : kind === "data" ? Theme.data : Theme.text
+    contentItem: Item {
+        implicitWidth: cRow.implicitWidth
+        implicitHeight: cText.implicitHeight
+        Row {
+            id: cRow
+            anchors.centerIn: parent
+            width: Math.min(implicitWidth, parent.width)
+            spacing: 6
+            Icon { id: cIcon; visible: b.iconName.length > 0; name: b.iconName; size: b.large ? 18 : 16; color: b.fgColor
+                anchors.verticalCenter: parent.verticalCenter }
+            Text {
+                id: cText
+                width: Math.min(implicitWidth, cRow.parent.width - (cIcon.visible ? cIcon.width + cRow.spacing : 0))
+                visible: text.length > 0
+                text: b.glyph.length && !b.iconName.length ? b.glyph + "  " + b.text : b.text
+                font.family: Theme.fontFamily
+                font.pixelSize: b.large ? Theme.fsMd : Theme.fsBase
+                font.weight: b.filled ? Font.DemiBold : Font.Medium
+                color: b.fgColor
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideRight
+            }
+        }
     }
 }
