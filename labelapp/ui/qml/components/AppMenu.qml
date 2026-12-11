@@ -5,7 +5,14 @@ import "../theme"
 C.Menu {
     id: m
     padding: 6
-    implicitWidth: Math.max(190, contentItem.implicitWidth + 8)
+    // size to the widest item (label + shortcut), measured each time the menu opens
+    property real widestItem: 0
+    onAboutToShow: {
+        var w = 0
+        for (var i = 0; i < count; i++) { var it = itemAt(i); if (it && it.visible) w = Math.max(w, it.implicitWidth) }
+        widestItem = w
+    }
+    implicitWidth: Math.max(190, widestItem + leftPadding + rightPadding)
     font.family: Theme.fontFamily; font.pixelSize: Theme.fsBase
     enter: Transition { ParallelAnimation {
         NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.dFast }

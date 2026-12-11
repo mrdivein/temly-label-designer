@@ -125,7 +125,7 @@ Item {
 
     // Handle sizes / hit tolerances in Python depend on the zoom, but the overlay geometry is in mm and already
     // follows the view: tell Python at most every 50 ms while zooming instead of on every wheel step / frame.
-    onPxPerMmChanged: if (!scaleSync.running) scaleSync.start()
+    onPxPerMmChanged: { if (!scaleSync.running) scaleSync.start(); Qt.callLater(updateSelBox) }
     Timer { id: scaleSync; interval: 50; onTriggered: Doc.setViewScale(view.pxPerMm) }
     Component.onCompleted: Doc.setViewScale(pxPerMm)
     // The label stays fitted to the view (window resize, panel changes, first layout) until the user zooms or pans;
@@ -483,6 +483,81 @@ Item {
                 view.panX += wheel.angleDelta.x
             }
             wheel.accepted = true
+        }
+    }
+
+    // ---- floating context toolbar over the selection ----
+    // Screen box of the selection (rotation aware). Recomputed after overlay / pan / zoom changes settle, not as a
+    // binding: overlay updates arrive re-entrantly from Python while the view is still evaluating.
+    property var selBox: null
+    function updateSelBox() {
+        var o = view.ov, s = view.pxPerMm
+        if (!o || !o.elements || Doc.selectionCount === 0) { selBox = null; return }
+        var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, n = 0
+        for (var i = 0; i < o.elements.length; i++) {
+            var e = o.elements[i]
+            if (!e.selected) continue
+            for (var k = 0; k < e.poly.length; k++) {
+                var q = view.rotPt(view.panX + e.poly[k][0] * s, view.panY + e.poly[k][1] * s)
+                x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); n++
+            }
+        }
+        selBox = n ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null
+    }
+    onOvChanged: Qt.callLater(updateSelBox)
+    onPanXChanged: Qt.callLater(updateSelBox)
+    onPanYChanged: Qt.callLater(updateSelBox)
+    onViewRotationChanged: Qt.callLater(updateSelBox)
+    Connections { target: Doc; function onSelectionChanged() { Qt.callLater(view.updateSelBox) } }
+    readonly property int selFirst: Doc.selectionCount > 0 ? Doc.selection[0] : -1
+    readonly property bool selText: Doc.selectionCount === 1 && Doc.elementType(selFirst) === "text"
+    readonly property bool selEditable: Doc.selectionCount > 0 && !Doc.selectionLocked
+
+    Rectangle {
+        id: ctxBar
+        objectName: "ctxBar"
+        readonly property bool wanted: view.selBox !== null && view.dragMode === "" && !pointer.panning
+        visible: opacity > 0
+        opacity: wanted ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: Theme.dFast; easing.type: Easing.OutCubic } }
+        readonly property real gap: 40                      // clears the rotate knob above the selection
+        x: view.selBox ? Math.max(view.rulerSize + 4, Math.min(view.width - width - 4, view.selBox.x + view.selBox.w / 2 - width / 2)) : x
+        y: {
+            if (!view.selBox) return y
+            var above = view.selBox.y - height - gap
+            if (above >= view.rulerSize + 4) return above
+            return Math.min(view.height - height - viewControls.height - Theme.s5, view.selBox.y + view.selBox.h + 14)
+        }
+        width: ctxRow.implicitWidth + Theme.s1 * 2 + 2; height: 42; radius: Theme.radiusLg
+        color: Theme.surface; border.width: 1; border.color: Theme.border
+        Rectangle { z: -1; anchors.fill: parent; anchors.topMargin: 4; anchors.bottomMargin: -4; radius: parent.radius; color: Theme.shadowSoft }
+        Rectangle { z: -1; anchors.fill: parent; anchors.topMargin: 1; anchors.bottomMargin: -1; radius: parent.radius; color: Theme.shadow; opacity: 0.5 }
+        Row {
+            id: ctxRow
+            anchors.centerIn: parent; spacing: 1
+            IconButton { visible: view.selText; iconName: "edit"; tip: qsTr("Sửa chữ (nhấp đúp)"); onClicked: view.editTextRequested(view.selFirst) }
+            IconButton { visible: view.selText; text: "A−"; tip: qsTr("Giảm cỡ chữ 1 pt"); onClicked: Doc.changeFontSize(-5) }
+            IconButton { visible: view.selText; text: "A+"; tip: qsTr("Tăng cỡ chữ 1 pt"); onClicked: Doc.changeFontSize(5) }
+            IconButton { visible: view.selText; text: "B"; font.bold: true; tip: qsTr("In đậm")
+                active: { var dep = view.ov; return view.selText && Doc.elementBold(view.selFirst) }   // overlay changes on every commit
+                onClicked: Doc.setProp("bold", !Doc.elementBold(view.selFirst)) }
+            Separator { visible: view.selText; vertical: true; anchors.verticalCenter: parent.verticalCenter }
+            IconButton { iconName: "duplicate"; tip: qsTr("Nhân bản (Ctrl+D)"); onClicked: Doc.duplicateSelected() }
+            IconButton { iconName: "rotl"; enabled: view.selEditable; tip: Doc.selectionCount > 1 ? qsTr("Xoay cả khối −90°") : "Xoay −90°"; onClicked: Doc.rotateBy(-90) }
+            IconButton { iconName: "rotr"; enabled: view.selEditable; tip: Doc.selectionCount > 1 ? qsTr("Xoay cả khối 90°") : "Xoay 90°"; onClicked: Doc.rotateBy(90) }
+            IconButton { iconName: "centerh"; enabled: view.selEditable; tip: qsTr("Căn giữa theo chiều ngang của tem"); onClicked: Doc.centerOnLabel("h") }
+            IconButton { iconName: "centerv"; enabled: view.selEditable; tip: qsTr("Căn giữa theo chiều dọc của tem"); onClicked: Doc.centerOnLabel("v") }
+            IconButton { visible: Doc.selectionCount === 1; iconName: "up"; tip: qsTr("Đưa lớp lên"); onClicked: Doc.reorder(-1) }
+            IconButton { visible: Doc.selectionCount === 1; iconName: "down"; tip: qsTr("Đưa lớp xuống"); onClicked: Doc.reorder(1) }
+            IconButton { visible: Doc.canGroup; iconName: "group"; tip: qsTr("Nhóm các phần tử đang chọn (Ctrl+G)"); onClicked: Doc.groupSelected() }
+            IconButton { visible: Doc.canUngroup; iconName: "ungroup"; tip: qsTr("Bỏ nhóm (Ctrl+Shift+G)"); onClicked: Doc.ungroupSelected() }
+            Separator { vertical: true; anchors.verticalCenter: parent.verticalCenter }
+            IconButton { iconName: Doc.selectionLocked ? "lock" : "unlock"; active: Doc.selectionLocked; tip: Doc.selectionLocked ? qsTr("Mở khoá") : qsTr("Khoá vị trí")
+                onClicked: Doc.setLocked(!Doc.selectionLocked) }
+            IconButton { iconName: Doc.selectionPrinted ? "printer" : "noprint"; danger: true; active: !Doc.selectionPrinted
+                tip: Doc.selectionPrinted ? qsTr("Đang in — bấm để không in phần đã chọn (vẫn giữ trên tem)") : qsTr("Không in — bấm để in lại phần đã chọn")
+                onClicked: Doc.setPrinted(!Doc.selectionPrinted) }
+            IconButton { iconName: "trash"; danger: true; tip: qsTr("Xoá (Del)"); enabled: !Doc.selectionLocked; onClicked: Doc.deleteSelected() }
         }
     }
 

@@ -28,8 +28,126 @@ C.ApplicationWindow {
     readonly property bool typing: activeFocusItem !== null && activeFocusItem !== undefined && activeFocusItem.hasOwnProperty("cursorPosition")
 
     // ------------------------------------------------------------------ layout
-    // Header: app bar (template · data · printer + print) over the tool bar (insert · edit · arrange).
+    // Header: menu bar (File, Edit, …), app bar (template · data · printer + print), tool bar (insert · history).
+    // Tools for the selection float over it on the canvas.
     header: Column {
+        // Classic menu bar (File, Edit, …): every command in one place, with its shortcut beside it.
+        C.MenuBar {
+            id: menuBar
+            objectName: "menuBar"
+            width: parent.width
+            leftPadding: Theme.s2; topPadding: 2; bottomPadding: 2
+            font.family: Theme.fontFamily; font.pixelSize: Theme.fsBase
+            background: Rectangle { implicitHeight: 30; color: Theme.surface
+                Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Theme.border; opacity: 0.6 } }
+            delegate: C.MenuBarItem {
+                id: mbi
+                implicitHeight: 26
+                leftPadding: Theme.s2 + 2; rightPadding: Theme.s2 + 2; topPadding: 0; bottomPadding: 0
+                font: menuBar.font
+                contentItem: Text { text: mbi.text; font: mbi.font; color: mbi.highlighted ? Theme.text : Theme.textMuted
+                    verticalAlignment: Text.AlignVCenter; horizontalAlignment: Text.AlignHCenter }
+                background: Rectangle { radius: Theme.radiusSm; color: mbi.highlighted ? Theme.hover : "transparent"
+                    Behavior on color { ColorAnimation { duration: Theme.dFast } } }
+            }
+            AppMenu {
+                title: qsTr("Tệp")
+                AppMenuItem { text: qsTr("Tạo mẫu mới…"); onTriggered: newTpl.open() }
+                AppMenuItem { text: qsTr("Mẫu có sẵn…"); onTriggered: gallery.open() }
+                AppMenuItem { text: qsTr("Quản lý thư viện mẫu…"); onTriggered: library.open() }
+                AppMenuItem { text: qsTr("Nhập mẫu…"); onTriggered: importDialog.open() }
+                AppMenuSeparator {}
+                AppMenuItem { text: qsTr("Lưu"); hint: "Ctrl+S"; onTriggered: top.save() }
+                AppMenuItem { text: qsTr("Lưu thành…"); hint: "Ctrl+Shift+S"; onTriggered: top.saveAs() }
+                AppMenuSeparator {}
+                AppMenuItem { text: qsTr("In tem hiện tại"); hint: "Ctrl+P"; onTriggered: win.doPrint("current") }
+                AppMenuItem { text: qsTr("PDF kiểm tra (không in)"); onTriggered: Printing.pdfProof() }
+                AppMenuSeparator {}
+                AppMenuItem { text: qsTr("Thoát"); hint: "Alt+F4"; onTriggered: win.close() }
+            }
+            AppMenu {
+                title: qsTr("Sửa")
+                AppMenuItem { text: qsTr("Hoàn tác"); hint: "Ctrl+Z"; enabled: Doc.canUndo; onTriggered: Doc.undo() }
+                AppMenuItem { text: qsTr("Làm lại"); hint: "Ctrl+Y"; enabled: Doc.canRedo; onTriggered: Doc.redo() }
+                AppMenuSeparator {}
+                AppMenuItem { text: qsTr("Sao chép"); hint: "Ctrl+C"; enabled: Doc.selectionCount > 0; onTriggered: Doc.copySelected() }
+                AppMenuItem { text: qsTr("Dán"); hint: "Ctrl+V"; onTriggered: Doc.paste() }
+                AppMenuItem { text: qsTr("Nhân bản"); hint: "Ctrl+D"; enabled: Doc.selectionCount > 0; onTriggered: Doc.duplicateSelected() }
+                AppMenuItem { text: qsTr("Xoá"); hint: "Del"; enabled: Doc.selectionCount > 0 && !Doc.selectionLocked; onTriggered: Doc.deleteSelected() }
+                AppMenuSeparator {}
+                AppMenuItem { text: qsTr("Chọn tất cả"); hint: "Ctrl+A"; onTriggered: Doc.selectAll() }
+                AppMenuItem { text: qsTr("Bỏ chọn"); hint: "Esc"; enabled: Doc.selectionCount > 0; onTriggered: Doc.clearSelection() }
+            }
+            AppMenu {
+                title: qsTr("Chèn")
+                AppMenuItem { text: qsTr("Chữ…"); onTriggered: tools.addTextRequested() }
+                AppMenuItem { text: qsTr("Trường dữ liệu…"); enabled: Data.hasData; onTriggered: fieldPicker.open() }
+                AppMenuItem { text: qsTr("Mã vạch"); onTriggered: Doc.addSpecial("barcode") }
+                AppMenuItem { text: qsTr("Mã QR"); onTriggered: Doc.addSpecial("qr") }
+                AppMenuItem { text: qsTr("Ảnh / logo…"); onTriggered: { imageDialog.forProperty = false; imageDialog.open() } }
+                AppMenuSeparator {}
+                AppMenuItem { text: qsTr("Đường kẻ"); onTriggered: Doc.addShape("line") }
+                AppMenuItem { text: qsTr("Khung"); onTriggered: Doc.addShape("box") }
+                AppMenuItem { text: qsTr("Khối tô"); onTriggered: Doc.addShape("fill_box") }
+                AppMenuItem { text: qsTr("Elip / tròn"); onTriggered: Doc.addShape("ellipse") }
+                AppMenuSeparator {}
+                AppMenuItem { text: qsTr("Đường gập"); onTriggered: Doc.ensureFoldLine() }
+                AppMenuItem { text: qsTr("Vùng in"); onTriggered: Doc.showVirtualArea() }
+                AppMenuItem { text: qsTr("Biểu tượng…"); onTriggered: left.showSymbols() }
+            }
+            AppMenu {
+                title: qsTr("Sắp xếp")
+                AppMenuItem { text: qsTr("Xoay −90°"); enabled: canvas.selEditable; onTriggered: Doc.rotateBy(-90) }
+                AppMenuItem { text: qsTr("Xoay 90°"); enabled: canvas.selEditable; onTriggered: Doc.rotateBy(90) }
+                AppMenuItem { text: qsTr("Căn giữa theo chiều ngang của tem"); enabled: canvas.selEditable; onTriggered: Doc.centerOnLabel("h") }
+                AppMenuItem { text: qsTr("Căn giữa theo chiều dọc của tem"); enabled: canvas.selEditable; onTriggered: Doc.centerOnLabel("v") }
+                AppMenuSeparator {}
+                AppMenuItem { text: qsTr("Đưa lớp lên"); enabled: Doc.selectionCount === 1; onTriggered: Doc.reorder(-1) }
+                AppMenuItem { text: qsTr("Đưa lớp xuống"); enabled: Doc.selectionCount === 1; onTriggered: Doc.reorder(1) }
+                AppMenuSeparator {}
+                AppMenuItem { text: qsTr("Nhóm"); hint: "Ctrl+G"; enabled: Doc.canGroup; onTriggered: Doc.groupSelected() }
+                AppMenuItem { text: qsTr("Bỏ nhóm"); hint: "Ctrl+Shift+G"; enabled: Doc.canUngroup; onTriggered: Doc.ungroupSelected() }
+                AppMenuSeparator {}
+                AppMenuItem { text: qsTr("Khoá vị trí"); checkable: true; checked: Doc.selectionCount > 0 && Doc.selectionLocked
+                    enabled: Doc.selectionCount > 0; onTriggered: Doc.setLocked(!Doc.selectionLocked) }
+                AppMenuItem { text: qsTr("Không in phần đã chọn"); checkable: true; checked: Doc.selectionCount > 0 && !Doc.selectionPrinted
+                    enabled: Doc.selectionCount > 0; onTriggered: Doc.setPrinted(!Doc.selectionPrinted) }
+            }
+            AppMenu {
+                title: qsTr("Xem")
+                AppMenuItem { text: qsTr("Phóng to"); hint: "Ctrl+="; onTriggered: canvas.zoomBy(1.25) }
+                AppMenuItem { text: qsTr("Thu nhỏ"); hint: "Ctrl+−"; onTriggered: canvas.zoomBy(1 / 1.25) }
+                AppMenuItem { text: qsTr("Vừa khung"); hint: "Ctrl+0"; onTriggered: canvas.fitAnimated() }
+                AppMenuItem { text: qsTr("Kích thước thật"); hint: "Ctrl+1"; onTriggered: canvas.actualSize() }
+                AppMenuSeparator {}
+                AppMenuItem { text: qsTr("Thước đo"); checkable: true; checked: canvas.showRulers; onTriggered: canvas.showRulers = !canvas.showRulers }
+                AppMenuItem { text: qsTr("Khung bao các phần tử"); checkable: true; checked: canvas.showBounds; onTriggered: canvas.showBounds = !canvas.showBounds }
+                AppMenuItem { text: qsTr("Xoay góc nhìn 90°"); onTriggered: canvas.rotateView() }
+                AppMenuSeparator {}
+                AppMenuItem { text: qsTr("Giao diện tối"); checkable: true; checked: App.darkMode; onTriggered: App.darkMode = !App.darkMode }
+            }
+            AppMenu {
+                title: qsTr("Dữ liệu")
+                AppMenuItem { text: qsTr("Mở tệp Excel…"); hint: "Ctrl+O"; onTriggered: excelDialog.open() }
+                AppMenuItem { text: "Google Sheet…"; onTriggered: googleDlg.open() }
+                AppMenuItem { text: qsTr("Tải lại dữ liệu"); hint: "F5"; enabled: Data.hasData; onTriggered: Data.reload() }
+                AppMenuSeparator {}
+                AppMenuItem { text: qsTr("Dòng trước"); hint: "PgUp"; enabled: Data.hasData; onTriggered: Data.step(-1) }
+                AppMenuItem { text: qsTr("Dòng sau"); hint: "PgDn"; enabled: Data.hasData; onTriggered: Data.step(1) }
+                AppMenuItem { text: qsTr("Hàng đợi quét mã…"); hint: "F8"; enabled: Data.hasData; onTriggered: batchScan.open() }
+            }
+            AppMenu {
+                title: qsTr("In")
+                AppMenuItem { text: qsTr("In tem hiện tại"); hint: "Ctrl+P"; onTriggered: win.doPrint("current") }
+                AppMenuItem { text: qsTr("In các dòng đã chọn…"); enabled: Data.hasData; onTriggered: win.openQueue("selected") }
+                AppMenuItem { text: qsTr("In tất cả các dòng…"); enabled: Data.hasData; onTriggered: win.openQueue("all") }
+                AppMenuItem { text: qsTr("In PDF vector qua driver Windows…"); onTriggered: win.doPrint("driver") }
+                AppMenuSeparator {}
+                AppMenuItem { text: qsTr("Hồ sơ máy in…"); onTriggered: profilesDlg.open() }
+                AppMenuItem { text: qsTr("Thông tin máy in…"); onTriggered: msg.show(qsTr("Thông tin máy in"), Printing.printerSummary()) }
+                AppMenuItem { text: qsTr("Đo && áp dụng bù sai số…"); onTriggered: compDlg.open() }
+            }
+        }
         TopBar {
             id: top
             width: parent.width
@@ -60,7 +178,6 @@ C.ApplicationWindow {
             onAddImageRequested: { imageDialog.forProperty = false; imageDialog.open() }
             onAddTextRequested: textPrompt.openFor(qsTr("Thêm chữ"), qsTr("Chữ mới"), function(t) { Doc.addText(t) }, qsTr("Thêm"), qsTr("Dùng {{TênCột}} để chèn dữ liệu."))
             onShowSymbols: left.showSymbols()
-            onEditTextRequested: (i) => canvas.editTextRequested(i)
         }
     }
     footer: BottomBar {}
