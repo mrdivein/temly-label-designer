@@ -13,3 +13,7 @@ ProfilesDialog 1.0 ProfilesDialog.qml
 BatchScanDialog 1.0 BatchScanDialog.qml
 GalleryDialog 1.0 GalleryDialog.qml
 ShareCheckDialog 1.0 ShareCheckDialog.qml
+AutoFieldsDialog 1.0 AutoFieldsDialog.qml
+PrintInputsDialog 1.0 PrintInputsDialog.qml
+ConditionDialog 1.0 ConditionDialog.qml
+Gs1Dialog 1.0 Gs1Dialog.qml

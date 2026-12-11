@@ -3,12 +3,20 @@ import QtQuick.Controls.Basic as C
 import QtQuick.Layouts
 import "../theme"
 import "../components"
+import "../dialogs"
 
 // Properties of the selection (schema comes from Python), or the label settings when nothing is selected.
 Panel {
     id: p
     borderLeft: true
     signal pickImage()
+    signal editGs1()
+    property var condInfo: ({})
+    property string symbology: ""
+    function refreshSel() { condInfo = hasSel ? Doc.conditionInfo(Data.headers) : ({}); symbology = hasSel ? Doc.selectedSymbology() : "" }
+    Connections { target: Doc; function onSelectionChanged() { p.refreshSel() } function onDocChanged() { p.refreshSel() } }
+    Connections { target: Data; function onDataChanged() { p.refreshSel() } }
+    ConditionDialog { id: condDlg }
 
     readonly property bool hasSel: Doc.selectionCount > 0
     readonly property var d: Doc.doc
@@ -104,7 +112,7 @@ Panel {
                             onActivated: (i) => Doc.setProp(row.key, row.choices[i]) } }
                     Component { id: textC
                         AppTextField { mixed: row.mixed; text: row.val === null ? "" : String(row.val)
-                            placeholderText: row.key === "show_if" ? "vd. {{XuatXu}}" : (row.mixed ? qsTr("Nhiều giá trị") : "")
+                            placeholderText: row.mixed ? qsTr("Nhiều giá trị") : ""
                             onEditingFinished: if (text !== (row.val === null ? "" : String(row.val))) Doc.setProp(row.key, text) } }
                     Component { id: pathC
                         RowLayout { spacing: Theme.s1
@@ -119,6 +127,31 @@ Panel {
                 visible: p.hasSel
                 Layout.fillWidth: true; Layout.leftMargin: Theme.s4; Layout.rightMargin: Theme.s4; Layout.topMargin: Theme.s3
                 spacing: Theme.s2
+                AppButton { visible: p.symbology === "gs1_128"; Layout.fillWidth: true; text: qsTr("Sửa mã GS1-128…"); iconName: "gs1"
+                    kind: "secondary"; onClicked: p.editGs1() }
+                Rectangle {
+                    id: condCard
+                    objectName: "condCard"
+                    readonly property bool on: !!(p.condInfo.cond && (p.condInfo.cond.field || p.condInfo.cond.legacy))
+                    Layout.fillWidth: true; implicitHeight: 48; radius: Theme.radiusLg
+                    color: on ? Theme.dataSoft : (condMa.containsMouse ? Theme.hover : Theme.surface)
+                    border.width: 1; border.color: on ? Qt.alpha(Theme.data, 0.35) : Theme.border
+                    Behavior on color { ColorAnimation { duration: Theme.dFast } }
+                    RowLayout {
+                        anchors.fill: parent; anchors.leftMargin: Theme.s3; anchors.rightMargin: Theme.s3; spacing: Theme.s2
+                        Icon { name: "filter"; size: 16; color: condCard.on ? Theme.data : Theme.textFaint }
+                        Column {
+                            Layout.fillWidth: true; spacing: 1
+                            Text { text: qsTr("Điều kiện in"); font.family: Theme.fontFamily; font.pixelSize: Theme.fsXs; font.weight: Font.Bold
+                                font.letterSpacing: 0.4; color: condCard.on ? Theme.data : Theme.textMuted }
+                            Text { width: parent.width; elide: Text.ElideRight; text: p.condInfo.text || ""
+                                font.family: Theme.fontFamily; font.pixelSize: Theme.fsBase; color: Theme.text }
+                        }
+                        Text { text: condCard.on ? qsTr("Sửa") : qsTr("Đặt"); font.family: Theme.fontFamily; font.pixelSize: Theme.fsSm
+                            font.weight: Font.DemiBold; color: Theme.accent }
+                    }
+                    MouseArea { id: condMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: condDlg.openFor() }
+                }
                 SectionHeader { text: qsTr("Sắp xếp"); Layout.fillWidth: true }
                 Flow {
                     Layout.fillWidth: true; spacing: Theme.s1
@@ -137,10 +170,16 @@ Panel {
                 Flow {
                     visible: Doc.selectionCount > 1 && !Doc.selectionIsGroup
                     Layout.fillWidth: true; spacing: Theme.s1
-                    AppButton { text: qsTr("Căn trái"); compact: true; onClicked: Doc.align("left") }
-                    AppButton { text: qsTr("Căn trên"); compact: true; onClicked: Doc.align("top") }
-                    AppButton { text: qsTr("Giữa ↔"); compact: true; onClicked: Doc.align("hcenter") }
-                    AppButton { text: qsTr("Giữa ↕"); compact: true; onClicked: Doc.align("vcenter") }
+                    Repeater {
+                        model: [{m: "left", i: "align_left", t: qsTr("Căn trái")}, {m: "hcenter", i: "align_hcenter", t: qsTr("Căn giữa ngang")},
+                                {m: "right", i: "align_right", t: qsTr("Căn phải")}, {m: "top", i: "align_top", t: qsTr("Căn trên")},
+                                {m: "vcenter", i: "align_vcenter", t: qsTr("Căn giữa dọc")}, {m: "bottom", i: "align_bottom", t: qsTr("Căn dưới")},
+                                {m: "distribute_h", i: "dist_h", t: qsTr("Giãn đều ngang (từ 3 phần tử)")},
+                                {m: "distribute_v", i: "dist_v", t: qsTr("Giãn đều dọc (từ 3 phần tử)")}]
+                        IconButton { required property var modelData; iconName: modelData.i; tip: modelData.t
+                            enabled: modelData.m.indexOf("distribute") < 0 || Doc.selectionCount > 2
+                            onClicked: Doc.align(modelData.m) }
+                    }
                 }
                 Item { Layout.preferredHeight: Theme.s4 }
             }
@@ -175,6 +214,7 @@ Panel {
                     CheckField { text: qsTr("Hiện khung vùng in"); checked: d.virtual_area_show; onToggled: Doc.setDoc("virtual_area_show", checked) }
                     CheckField { text: qsTr("Hiện đường hướng dẫn"); checked: Doc.showGuides; onToggled: Doc.showGuides = checked }
                     CheckField { text: qsTr("Hiện vùng gập"); checked: Doc.showFold; onToggled: Doc.showFold = checked }
+                    CheckField { text: qsTr("Đường gióng thông minh khi kéo"); checked: Doc.smartGuides; onToggled: Doc.smartGuides = checked }
                     PropertyRow { label: qsTr("Bước bám")
                         NumberField { value: Doc.snapMm; unit: "mm"; step: 0.05; from: 0; to: 5; Layout.fillWidth: true; onEdited: (v) => Doc.snapMm = v } }
                 }

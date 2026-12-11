@@ -48,7 +48,7 @@ def replace_placeholders(value, row, bindings, cfg=None, preview=False):
             if k in autofields.COUNTER_TOKENS:
                 return m.group(0)
             if k in autofields.DATE_TOKENS:
-                return autofields.date_value(cfg, k)
+                return autofields.date_value(cfg, key)
             pv = autofields.prompt_value(cfg, key, preview)
             if pv is not None:
                 return pv

@@ -28,7 +28,13 @@ CONDITION_OPS = ["filled", "empty", "eq", "ne", "contains", "gte", "lte"]
 
 
 def token_key(key):
-    return str(key or "").strip().upper()
+    """"@hsd:yyMMdd" -> "@HSD" (the part after a colon is that token's own date format)."""
+    return str(key or "").split(":", 1)[0].strip().upper()
+
+
+def token_format(key):
+    parts = str(key or "").split(":", 1)
+    return parts[1].strip() if len(parts) == 2 and parts[1].strip() else None
 
 
 def is_system(key):
@@ -102,13 +108,13 @@ def expiry(cfg, when=None):
 def date_value(cfg, key, when=None):
     d = date_settings(cfg)
     when = when or now()
-    k = token_key(key)
+    k, own = token_key(key), token_format(key)
     if k == "@NGAY":
-        return format_date(when, d["format"])
+        return format_date(when, own or d["format"])
     if k == "@HSD":
-        return format_date(expiry(cfg, when), d["format"])
+        return format_date(expiry(cfg, when), own or d["format"])
     if k == "@GIO":
-        return format_date(when, d.get("time_format") or "HH:mm")
+        return format_date(when, own or d.get("time_format") or "HH:mm")
     return None
 
 

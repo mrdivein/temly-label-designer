@@ -350,6 +350,16 @@ Item {
                 g.strokeStyle = Theme.guideArea; view.rectPath(g, gh.area[0], gh.area[1], gh.area[2], gh.area[3]); g.stroke(); lx = a1[0]; ly = a1[1] }
             if (gh.fold_y !== undefined) { var o = Doc.overlay.fold; if (o) { var f1 = P(o.x1, gh.fold_y), f2 = P(o.x2, gh.fold_y)
                 g.strokeStyle = Theme.guideFold; g.lineWidth = 2; g.beginPath(); g.moveTo(f1[0], f1[1]); g.lineTo(f2[0], f2[1]); g.stroke(); lx = f1[0]; ly = f1[1] } }
+            if (gh.guides && gh.guides.length) {          // smart guides: thin magenta lines with a tick at each end
+                g.setLineDash([]); g.lineWidth = 1; g.strokeStyle = Theme.guideSmart
+                for (var j = 0; j < gh.guides.length; j++) {
+                    var gl = gh.guides[j], e1 = P(gl.x1, gl.y1), e2 = P(gl.x2, gl.y2)
+                    g.beginPath(); g.moveTo(Math.round(e1[0]) + 0.5, Math.round(e1[1]) + 0.5); g.lineTo(Math.round(e2[0]) + 0.5, Math.round(e2[1]) + 0.5); g.stroke()
+                    var ends = [e1, e2]
+                    for (var t = 0; t < 2; t++) { var c = ends[t]; g.beginPath()
+                        g.moveTo(c[0] - 3, c[1] - 3); g.lineTo(c[0] + 3, c[1] + 3); g.moveTo(c[0] + 3, c[1] - 3); g.lineTo(c[0] - 3, c[1] + 3); g.stroke() }
+                }
+            }
             if (label.length) {
                 g.setLineDash([]); g.font = "600 11px sans-serif"
                 var w = g.measureText(label).width + 12
@@ -532,6 +542,38 @@ Item {
         color: Theme.surface; border.width: 1; border.color: Theme.border
         Rectangle { z: -1; anchors.fill: parent; anchors.topMargin: 4; anchors.bottomMargin: -4; radius: parent.radius; color: Theme.shadowSoft }
         Rectangle { z: -1; anchors.fill: parent; anchors.topMargin: 1; anchors.bottomMargin: -1; radius: parent.radius; color: Theme.shadow; opacity: 0.5 }
+        C.Popup {
+            id: alignPop
+            objectName: "alignPop"
+            parent: alignBtn
+            x: (alignBtn.width - width) / 2; y: alignBtn.height + 10
+            padding: Theme.s2
+            enter: Transition { ParallelAnimation { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: Theme.dFast }
+                NumberAnimation { property: "y"; from: alignBtn.height + 4; to: alignBtn.height + 10; duration: Theme.dBase; easing.type: Easing.OutCubic } } }
+            exit: Transition { NumberAnimation { property: "opacity"; from: 1; to: 0; duration: 90 } }
+            background: Rectangle { radius: Theme.radiusLg; color: Theme.surface; border.width: 1; border.color: Theme.border
+                Rectangle { z: -1; anchors.fill: parent; anchors.topMargin: 4; anchors.bottomMargin: -4; radius: parent.radius; color: Theme.shadowSoft } }
+            contentItem: Column {
+                spacing: Theme.s1
+                Text { text: qsTr("Căn lề"); leftPadding: 4; font.family: Theme.fontFamily; font.pixelSize: Theme.fsXs; font.weight: Font.Bold; color: Theme.textMuted }
+                Grid {
+                    columns: 3; spacing: 2
+                    Repeater {
+                        model: [{m: "left", i: "align_left", t: qsTr("Căn trái")}, {m: "hcenter", i: "align_hcenter", t: qsTr("Căn giữa ngang")},
+                                {m: "right", i: "align_right", t: qsTr("Căn phải")}, {m: "top", i: "align_top", t: qsTr("Căn trên")},
+                                {m: "vcenter", i: "align_vcenter", t: qsTr("Căn giữa dọc")}, {m: "bottom", i: "align_bottom", t: qsTr("Căn dưới")}]
+                        IconButton { required property var modelData; iconName: modelData.i; tip: modelData.t; onClicked: Doc.align(modelData.m) }
+                    }
+                }
+                Rectangle { width: parent.width; height: 1; color: Theme.border }
+                Text { text: qsTr("Giãn đều"); leftPadding: 4; font.family: Theme.fontFamily; font.pixelSize: Theme.fsXs; font.weight: Font.Bold; color: Theme.textMuted }
+                Row {
+                    spacing: 2
+                    IconButton { iconName: "dist_h"; enabled: Doc.selectionCount > 2; tip: qsTr("Giãn đều ngang (từ 3 phần tử)"); onClicked: Doc.align("distribute_h") }
+                    IconButton { iconName: "dist_v"; enabled: Doc.selectionCount > 2; tip: qsTr("Giãn đều dọc (từ 3 phần tử)"); onClicked: Doc.align("distribute_v") }
+                }
+            }
+        }
         Row {
             id: ctxRow
             anchors.centerIn: parent; spacing: 1
@@ -547,6 +589,8 @@ Item {
             IconButton { iconName: "rotr"; enabled: view.selEditable; tip: Doc.selectionCount > 1 ? qsTr("Xoay cả khối 90°") : "Xoay 90°"; onClicked: Doc.rotateBy(90) }
             IconButton { iconName: "centerh"; enabled: view.selEditable; tip: qsTr("Căn giữa theo chiều ngang của tem"); onClicked: Doc.centerOnLabel("h") }
             IconButton { iconName: "centerv"; enabled: view.selEditable; tip: qsTr("Căn giữa theo chiều dọc của tem"); onClicked: Doc.centerOnLabel("v") }
+            IconButton { id: alignBtn; objectName: "ctxAlign"; visible: Doc.selectionCount > 1 && !Doc.selectionIsGroup; iconName: "align_left"
+                active: alignPop.visible; tip: qsTr("Căn lề & giãn đều"); onClicked: alignPop.visible ? alignPop.close() : alignPop.open() }
             IconButton { visible: Doc.selectionCount === 1; iconName: "up"; tip: qsTr("Đưa lớp lên"); onClicked: Doc.reorder(-1) }
             IconButton { visible: Doc.selectionCount === 1; iconName: "down"; tip: qsTr("Đưa lớp xuống"); onClicked: Doc.reorder(1) }
             IconButton { visible: Doc.canGroup; iconName: "group"; tip: qsTr("Nhóm các phần tử đang chọn (Ctrl+G)"); onClicked: Doc.groupSelected() }

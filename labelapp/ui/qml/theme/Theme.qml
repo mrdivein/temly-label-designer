@@ -87,6 +87,10 @@ QtObject {
     readonly property color data:        dark ? "#b49bff" : "#6d28d9"
     readonly property color dataSoft:    dark ? "#2a2147" : "#ede9fe"
 
+    // ---- teal: automatic fields (counter, dates, inputs asked when printing) ----
+    readonly property color auto:        dark ? "#5eead4" : "#0f766e"
+    readonly property color autoSoft:    dark ? "#0f2f2c" : "#ccfbf1"
+
     // ---- status ----
     readonly property color danger:      dark ? "#ff8a80" : "#b91c1c"
     readonly property color dangerSoft:  dark ? "#3a1a1a" : "#fee2e2"
@@ -99,4 +103,5 @@ QtObject {
     // design-surface overlay colours (also drawn on the paper, so they stay the same in both themes)
     readonly property color guideFold:   "#d97706"
     readonly property color guideArea:   "#15803d"
+    readonly property color guideSmart:  "#e11d74"   // smart guides while dragging
 }

@@ -8,6 +8,7 @@ Usage pattern (see labelapp.bridge.document_controller):
 """
 import copy
 import math
+import re
 
 from .designer_geometry import (display_box_mm, display_to_source_box, element_is_rotated, element_outline,
                                 first_fold, flip_point, fold_at, fold_for_element, frame_corners,
@@ -64,7 +65,7 @@ INSPECTOR_FIELDS = [
      'choice_labels': ['Giữ nguyên', 'IN HOA', 'in thường', 'Hoa Đầu Từ']},
     {'key': 'prefix', 'label': 'Thêm trước', 'kind': 'text', 'group': 'Dữ liệu', 'types': {'text'}},
     {'key': 'suffix', 'label': 'Thêm sau', 'kind': 'text', 'group': 'Dữ liệu', 'types': {'text'}},
-    {'key': 'show_if', 'label': 'Chỉ in khi có', 'kind': 'text', 'group': 'Dữ liệu', 'types': ALL},
+    {'key': 'show_if', 'label': 'Chỉ in khi có', 'kind': 'text', 'group': 'Dữ liệu', 'types': ALL, 'hidden': True},
     {'key': 'print', 'label': 'In phần này', 'kind': 'bool', 'group': 'In', 'types': ALL},
 ]
 # Vietnamese names of element types (lists, titles, canvas tags)
@@ -289,7 +290,7 @@ class LabelEditor:
         grouped = len(self.selected) > 1 and bool(self._selected_groups())
         out = []
         for f in INSPECTOR_FIELDS:
-            if not types & f['types'] or (grouped and f['key'] in GROUP_HIDDEN_KEYS):
+            if f.get('hidden') or not types & f['types'] or (grouped and f['key'] in GROUP_HIDDEN_KEYS):
                 continue
             vals = []
             for i in sorted(self.selected):
@@ -298,7 +299,7 @@ class LabelEditor:
                     continue
                 vals.append(self._field_value(e, f['key']))
             same = all(v == vals[0] for v in vals) if vals else True
-            item = {k: (sorted(v) if isinstance(v, set) else v) for k, v in f.items() if k != 'types'}
+            item = {k: (sorted(v) if isinstance(v, set) else v) for k, v in f.items() if k not in ('types', 'hidden')}
             item['value'] = vals[0] if (vals and same) else None
             item['mixed'] = not same
             out.append(item)
@@ -359,6 +360,87 @@ class LabelEditor:
         self.push_undo(snap)
         return f"{f['label']} changed"
 
+    # ------------------------------------------------------------------ automatic fields and print conditions
+    AUTO_KEYS = ('counter', 'dates', 'prompts')
+
+    def set_auto(self, values):
+        """Template-level settings of the counter, the dates and the print-time inputs (one undo step)."""
+        snap = self.snapshot()
+        for k in self.AUTO_KEYS:
+            if k not in (values or {}):
+                continue
+            v = values[k]
+            if k == 'prompts':
+                v = [{'name': str(p.get('name', '')).strip(), 'label': str(p.get('label') or '').strip(),
+                      'default': str(p.get('default') or ''), 'hint': str(p.get('hint') or '')}
+                     for p in (v or []) if str(p.get('name', '')).strip()]
+            if v:
+                self.cfg[k] = v
+            else:
+                self.cfg.pop(k, None)
+        if self.cfg == snap:
+            return None
+        self.push_undo(snap)
+        return 'Automatic fields changed'
+
+    def selection_condition(self):
+        """The print condition shared by the selection: {'field','op','value'}; an old "show_if" reads as filled."""
+        if not self.selected:
+            return {}
+        e = self.elements[self.primary if self.primary in self.selected else min(self.selected)]
+        if isinstance(e.get('cond'), dict) and e['cond'].get('field'):
+            return dict(e['cond'])
+        m = re.fullmatch(r'\s*\{\{([^{}]+)\}\}\s*', str(e.get('show_if') or ''))
+        if m:
+            return {'field': m.group(1).strip(), 'op': 'filled', 'value': ''}
+        if str(e.get('show_if') or '').strip():
+            return {'field': '', 'op': 'filled', 'value': '', 'legacy': str(e['show_if'])}
+        return {}
+
+    def set_condition(self, cond):
+        """Print the selected elements only when the condition holds; an empty field removes the condition."""
+        ids = self._unlocked()
+        if not ids:
+            return None
+        cond = dict(cond or {})
+        field = str(cond.get('field') or '').strip()
+        new = {'field': field, 'op': cond.get('op') or 'filled', 'value': str(cond.get('value') or '').strip()} if field else None
+        snap = self.snapshot()
+        for i in ids:
+            e = self.elements[i]
+            e.pop('show_if', None)
+            if new:
+                e['cond'] = dict(new)
+            else:
+                e.pop('cond', None)
+        if self.cfg == snap:
+            return None
+        self.push_undo(snap)
+        return 'Print condition changed' if new else 'Print condition removed'
+
+    def add_auto_text(self, text, w=24.0):
+        x, y = self._default_add_xy()
+        return self._append([{'type': 'text', 'text': text, 'x': x, 'y': y, 'w': float(w), 'h': 4.0, 'font': 'Segoe UI',
+                              'font_size': 6.0, 'bold': False, 'align': 'left', 'wrap': False, 'auto_fit': True,
+                              'min_font_size': 3.0}], 'Automatic field added')
+
+    def add_gs1(self, value):
+        x, y = self._default_add_xy()
+        return self._append([{'type': 'barcode', 'value': value, 'x': x, 'y': y, 'w': 44.0, 'h': 14.0,
+                              'symbology': 'gs1_128', 'barcode_height_mm': 10.0, 'module_width': 0.25,
+                              'quiet_zone': 1.0, 'show_text': True, 'text_size': 6.0}], 'GS1-128 barcode added')
+
+    def set_value_of_primary(self, value):
+        """Barcode / QR value of the single selected element (used by the GS1 builder)."""
+        if self.primary is None or self.elements[self.primary].get('locked'):
+            return None
+        e = self.elements[self.primary]
+        if e.get('value') == value:
+            return None
+        self.push_undo()
+        e['value'] = value
+        return 'Barcode value changed'
+
     def apply_profile(self, profile):
         """Apply a printer profile (paper, compensation, quality, print-area guide) to the document."""
         snap = self.snapshot()
@@ -410,8 +492,15 @@ class LabelEditor:
         return round(round(float(v) / step) * step, 3)
 
     def _default_add_xy(self):
+        """Top-left of the print area, stepped down past elements already added at that spot."""
         a = virtual_area(self.cfg)
-        return float(a.get('x', 0)) + 2, float(a.get('y', 0)) + 2
+        x, y = float(a.get('x', 0)) + 2, float(a.get('y', 0)) + 2
+        taken = {(round(float(e.get('x', 0)), 2), round(float(e.get('y', 0)), 2)) for e in self.elements}
+        for _ in range(12):
+            if (round(x, 2), round(y, 2)) not in taken:
+                break
+            y += 5.0
+        return x, y
 
     def _append(self, elements, note):
         self.push_undo()

@@ -29,10 +29,15 @@ def gallery_dir():
 def template_fields(cfg):
     """{{Field}} names used by a template, in first-use order."""
     seen = []
+    asked = {str(p.get("name", "")).strip().casefold() for p in cfg.get("prompts") or []}
     for e in cfg.get("elements", []):
-        for k in ("text", "value", "path", "show_if"):
-            for m in PLACEHOLDER_RE.finditer(str(e.get(k, "") or "")):
+        cond = e.get("cond") if isinstance(e.get("cond"), dict) else {}
+        for text in [str(e.get(k, "") or "") for k in ("text", "value", "path", "show_if")] + \
+                ["{{" + str(cond["field"]) + "}}" if cond.get("field") else ""]:
+            for m in PLACEHOLDER_RE.finditer(text):
                 name = m.group(1).strip()
+                if name.startswith("@") or name.casefold() in asked:
+                    continue                 # filled by the app, or typed in when printing
                 if name not in seen:
                     seen.append(name)
     return seen

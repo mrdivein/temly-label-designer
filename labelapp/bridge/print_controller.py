@@ -8,6 +8,7 @@ from PySide6.QtCore import Property, QObject, QTimer, QUrl, Signal, Slot
 from PySide6.QtGui import QDesktopServices
 
 from ..paths import to_local_path
+from ..core import autofields
 from ..core.binding import bind_row_to_template
 from ..core.compensation import compensation_from_measurements
 from ..core.test_patterns import (compare_sheet_geometry, make_barcode_quality_test_cfg, make_calibration_test_cfg,
@@ -174,6 +175,21 @@ class PrintController(QObject):
         if not self._printer:
             raise RuntimeError("No Windows printer is selected. Select a physical or virtual printer first.")
         return self._printer
+
+    # ------------------------------------------------------------------ print-time inputs (batch number, ...)
+    @Slot(result='QVariantList')
+    def promptList(self):
+        """The template's print-time inputs, each with the value typed last time (or its default)."""
+        out = []
+        for p in autofields.prompts(self.document.cfg):
+            last = autofields.RUNTIME['inputs'].get(p['name'])
+            out.append(dict(p, value=last if last not in (None, '') else p['default']))
+        return out
+
+    @Slot('QVariantMap')
+    def setInputs(self, values):
+        autofields.RUNTIME['inputs'] = {str(k): str(v) for k, v in dict(values).items()}
+        self.document._schedule_render()
 
     # ------------------------------------------------------------------ copies
     @Slot()
