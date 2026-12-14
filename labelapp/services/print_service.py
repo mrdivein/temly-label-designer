@@ -10,6 +10,7 @@ import os
 import shutil
 import tempfile
 
+from ..core import autofields
 from ..core.binding import bind_row_to_template
 from ..core.pdf_export import (compare_print_rasters, rasterize_exact_print_pdf, render_print_hq, save_exact_print_pdf)
 from ..core.preflight import preflight_checks
@@ -35,6 +36,7 @@ class PrintService:
         self.history_enabled = history_enabled
         self.history_rows = []
         self._last_print = None
+        self._job = None
 
     @property
     def session_dir(self):
@@ -57,23 +59,59 @@ class PrintService:
                 safe_filename(model) + "_" + safe_filename(code) + ".pdf")
         return os.path.join(self.session_dir, name)
 
+    # ---- print jobs: the serial counter ({{@STT}}) numbers every physical label of one job
+    def begin_job(self, total, cfg=None, template_name=""):
+        """Start numbering a job of `total` labels. A counter set to continue picks up after the last job."""
+        offset = autofields.continued_offset(cfg, template_name) if cfg is not None else 0
+        self._job = {"seq": offset, "total": max(1, int(total)), "printed": 0, "cfg": cfg, "name": template_name}
+
+    def end_job(self):
+        job, self._job = getattr(self, "_job", None), None
+        if job and job["printed"] and job["cfg"] is not None:
+            autofields.record_printed(job["cfg"], job["name"], job["printed"])
+
+    def labels(self, cfg, count=True):
+        """The cfgs to print for `cfg`: itself, or one per copy with the counter filled when it has {{@STT}}."""
+        if not autofields.has_counter_tokens(cfg):
+            return [cfg]
+        n = max(1, int(cfg.get("copies", 1)))
+        job = getattr(self, "_job", None) or {"seq": 0, "total": n, "printed": 0}
+        out = []
+        seq = job["seq"]
+        for _ in range(n):
+            seq += 1
+            one = autofields.resolve_counter_tokens(cfg, seq, job["total"])
+            one["copies"] = 1
+            out.append(one)
+        if count and getattr(self, "_job", None) is not None:
+            job["seq"] = seq
+            job["printed"] += n
+        return out
+
     # ---- printing
     def print_cfg(self, cfg, printer, row=None):
+        labels = self.labels(cfg)
         if is_virtual_printer_name(printer):
-            path = self.proof_pdf_path("VIRTUAL_PRINT", row)
-            save_exact_print_pdf(cfg, path)
-            print_pdf_via_windows_driver(path, printer)
+            path = None
+            for one in labels:
+                path = self.proof_pdf_path("VIRTUAL_PRINT", row)
+                save_exact_print_pdf(one, path)
+                print_pdf_via_windows_driver(path, printer)
             return {"mode": "virtual", "pdf": path, "img": None}
-        img = render_print_hq(cfg, self.session_dir)
-        raw = build_raw_gzpl(cfg, img)
+        raw, img = b"", None
+        for one in labels:
+            img = render_print_hq(one, self.session_dir)
+            raw += build_raw_gzpl(one, img)
         raw_print(printer, raw)
-        self._last_print = (cfg, img, raw)
+        self._last_print = (labels[-1], img, raw)
         return {"mode": "hq_raw", "pdf": None, "img": img}
 
     def print_via_driver(self, cfg, printer, row=None):
-        path = self.proof_pdf_path("DRIVER_PRINT", row)
-        save_exact_print_pdf(cfg, path)
-        print_pdf_via_windows_driver(path, printer)
+        path = None
+        for one in self.labels(cfg):
+            path = self.proof_pdf_path("DRIVER_PRINT", row)
+            save_exact_print_pdf(one, path)
+            print_pdf_via_windows_driver(path, printer)
         return path
 
     def make_proof(self, cfg, row=None):
@@ -81,6 +119,7 @@ class PrintService:
 
         Returns (path, report_text)."""
         path = self.proof_pdf_path("PDF_PROOF", row)
+        cfg = self.labels(cfg, count=False)[0]           # the proof shows the first label of the job
         direct_img = save_exact_print_pdf(cfg, path, return_raster=True)
         pdf_img = rasterize_exact_print_pdf(path, int(cfg.get("dpi", DEFAULT_DPI)), int(cfg.get("threshold", 180)))
         same, diff, total = compare_print_rasters(direct_img, pdf_img)
@@ -98,15 +137,20 @@ class PrintService:
         out = fitz.open()
         tmpdir = tempfile.mkdtemp(prefix="label_export_")
         try:
+            self.begin_job(sum(max(1, int(q)) for _i, q in jobs))
             for n, (i, q) in enumerate(jobs):
                 cfg = bind_row_to_template(base_cfg, rows[i])
-                p = os.path.join(tmpdir, f"{n}.pdf")
-                save_exact_print_pdf(cfg, p)
-                with fitz.open(p) as one:
-                    for _ in range(max(1, int(q))):
-                        out.insert_pdf(one)
+                cfg["copies"] = max(1, int(q))
+                labels = self.labels(cfg)
+                for k, one in enumerate(labels):
+                    p = os.path.join(tmpdir, f"{n}_{k}.pdf")
+                    save_exact_print_pdf(one, p)
+                    with fitz.open(p) as doc:
+                        for _ in range(1 if len(labels) > 1 else cfg["copies"]):
+                            out.insert_pdf(doc)
             out.save(path)
         finally:
+            self._job = None
             out.close()
             shutil.rmtree(tmpdir, ignore_errors=True)
 

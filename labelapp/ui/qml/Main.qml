@@ -26,6 +26,7 @@ C.ApplicationWindow {
     onClosing: App.saveWindow(win.x, win.y, win.width, win.height, win.visibility === Window.Maximized)
 
     readonly property bool typing: activeFocusItem !== null && activeFocusItem !== undefined && activeFocusItem.hasOwnProperty("cursorPosition")
+    readonly property bool multiSel: Doc.selectionCount > 1 && !Doc.selectionIsGroup
 
     // ------------------------------------------------------------------ layout
     // Header: menu bar (File, Edit, …), app bar (template · data · printer + print), tool bar (insert · history).
@@ -84,6 +85,7 @@ C.ApplicationWindow {
                 AppMenuItem { text: qsTr("Trường dữ liệu…"); enabled: Data.hasData; onTriggered: fieldPicker.open() }
                 AppMenuItem { text: qsTr("Mã vạch"); onTriggered: Doc.addSpecial("barcode") }
                 AppMenuItem { text: qsTr("Mã QR"); onTriggered: Doc.addSpecial("qr") }
+                AppMenuItem { text: qsTr("Mã vạch GS1-128…"); onTriggered: left.openGs1(false) }
                 AppMenuItem { text: qsTr("Ảnh / logo…"); onTriggered: { imageDialog.forProperty = false; imageDialog.open() } }
                 AppMenuSeparator {}
                 AppMenuItem { text: qsTr("Đường kẻ"); onTriggered: Doc.addShape("line") }
@@ -94,6 +96,11 @@ C.ApplicationWindow {
                 AppMenuItem { text: qsTr("Đường gập"); onTriggered: Doc.ensureFoldLine() }
                 AppMenuItem { text: qsTr("Vùng in"); onTriggered: Doc.showVirtualArea() }
                 AppMenuItem { text: qsTr("Biểu tượng…"); onTriggered: left.showSymbols() }
+                AppMenuSeparator {}
+                AppMenuItem { text: qsTr("Số thứ tự"); onTriggered: Doc.insertAutoField("serial") }
+                AppMenuItem { text: qsTr("Thùng x/y"); onTriggered: Doc.insertAutoField("box") }
+                AppMenuItem { text: qsTr("Ngày in"); onTriggered: Doc.insertAutoField("today") }
+                AppMenuItem { text: qsTr("Hạn dùng"); onTriggered: Doc.insertAutoField("expiry") }
             }
             AppMenu {
                 title: qsTr("Sắp xếp")
@@ -101,6 +108,15 @@ C.ApplicationWindow {
                 AppMenuItem { text: qsTr("Xoay 90°"); enabled: canvas.selEditable; onTriggered: Doc.rotateBy(90) }
                 AppMenuItem { text: qsTr("Căn giữa theo chiều ngang của tem"); enabled: canvas.selEditable; onTriggered: Doc.centerOnLabel("h") }
                 AppMenuItem { text: qsTr("Căn giữa theo chiều dọc của tem"); enabled: canvas.selEditable; onTriggered: Doc.centerOnLabel("v") }
+                AppMenuSeparator {}
+                AppMenuItem { text: qsTr("Căn trái"); enabled: win.multiSel; onTriggered: Doc.align("left") }
+                AppMenuItem { text: qsTr("Căn giữa ngang"); enabled: win.multiSel; onTriggered: Doc.align("hcenter") }
+                AppMenuItem { text: qsTr("Căn phải"); enabled: win.multiSel; onTriggered: Doc.align("right") }
+                AppMenuItem { text: qsTr("Căn trên"); enabled: win.multiSel; onTriggered: Doc.align("top") }
+                AppMenuItem { text: qsTr("Căn giữa dọc"); enabled: win.multiSel; onTriggered: Doc.align("vcenter") }
+                AppMenuItem { text: qsTr("Căn dưới"); enabled: win.multiSel; onTriggered: Doc.align("bottom") }
+                AppMenuItem { text: qsTr("Giãn đều ngang"); enabled: win.multiSel && Doc.selectionCount > 2; onTriggered: Doc.align("distribute_h") }
+                AppMenuItem { text: qsTr("Giãn đều dọc"); enabled: win.multiSel && Doc.selectionCount > 2; onTriggered: Doc.align("distribute_v") }
                 AppMenuSeparator {}
                 AppMenuItem { text: qsTr("Đưa lớp lên"); enabled: Doc.selectionCount === 1; onTriggered: Doc.reorder(-1) }
                 AppMenuItem { text: qsTr("Đưa lớp xuống"); enabled: Doc.selectionCount === 1; onTriggered: Doc.reorder(1) }
@@ -123,6 +139,7 @@ C.ApplicationWindow {
                 AppMenuItem { text: qsTr("Thước đo"); checkable: true; checked: canvas.showRulers; onTriggered: canvas.showRulers = !canvas.showRulers }
                 AppMenuItem { text: qsTr("Khung bao các phần tử"); checkable: true; checked: canvas.showBounds; onTriggered: canvas.showBounds = !canvas.showBounds }
                 AppMenuItem { text: qsTr("Xoay góc nhìn 90°"); onTriggered: canvas.rotateView() }
+                AppMenuItem { text: qsTr("Đường gióng thông minh"); checkable: true; checked: Doc.smartGuides; onTriggered: Doc.smartGuides = !Doc.smartGuides }
                 AppMenuSeparator {}
                 AppMenuItem { text: qsTr("Giao diện tối"); checkable: true; checked: App.darkMode; onTriggered: App.darkMode = !App.darkMode }
             }
@@ -135,6 +152,9 @@ C.ApplicationWindow {
                 AppMenuItem { text: qsTr("Dòng trước"); hint: "PgUp"; enabled: Data.hasData; onTriggered: Data.step(-1) }
                 AppMenuItem { text: qsTr("Dòng sau"); hint: "PgDn"; enabled: Data.hasData; onTriggered: Data.step(1) }
                 AppMenuItem { text: qsTr("Hàng đợi quét mã…"); hint: "F8"; enabled: Data.hasData; onTriggered: batchScan.open() }
+                AppMenuSeparator {}
+                AppMenuItem { text: qsTr("Số thứ tự & ngày tự động…"); onTriggered: left.openAutoFields(0) }
+                AppMenuItem { text: qsTr("Câu hỏi khi in…"); onTriggered: left.openAutoFields(2) }
             }
             AppMenu {
                 title: qsTr("In")
@@ -223,15 +243,17 @@ C.ApplicationWindow {
             C.SplitView.minimumWidth: 290
             C.SplitView.maximumWidth: 520
             onPickImage: { imageDialog.forProperty = true; imageDialog.open() }
+            onEditGs1: left.openGs1(true)
         }
     }
 
     // ------------------------------------------------------------------ actions
     function doPrint(mode) {
-        var r = mode.indexOf("test:") === 0 ? Printing.prepareTest(mode.substring(5)) : Printing.preparePrint()
-        printConfirm.show(r, mode)
+        if (mode.indexOf("test:") === 0) { printConfirm.show(Printing.prepareTest(mode.substring(5)), mode); return }
+        // questions asked at print time (batch number, …) come first, so the confirmation shows the filled label
+        printInputs.ask(function() { printConfirm.show(Printing.preparePrint(), mode) }, qsTr("Tiếp tục"))
     }
-    function openQueue(scope) { if (Printing.openQueue(scope)) queueDlg.open() }
+    function openQueue(scope) { printInputs.ask(function() { if (Printing.openQueue(scope)) queueDlg.open() }, qsTr("Tiếp tục")) }
 
     // ------------------------------------------------------------------ shortcuts
     Shortcut { sequences: ["Ctrl+S"]; onActivated: top.save() }
@@ -270,6 +292,7 @@ C.ApplicationWindow {
     MessageDialog { id: msg }
     TextPromptDialog { id: textPrompt }
     ConfirmPrintDialog { id: printConfirm; objectName: "printConfirm" }
+    PrintInputsDialog { id: printInputs }
     ProfilesDialog { id: profilesDlg }
     CompensationDialog { id: compDlg; onVerifyRequested: win.doPrint("test:compare_comp") }
     PrintQueueDialog { id: queueDlg; objectName: "queueDlg"; onExportRequested: pdfDialog.open() }

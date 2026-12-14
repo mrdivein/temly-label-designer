@@ -159,6 +159,40 @@ Panel {
                             onClicked: textPrompt.openFor(qsTr("Thêm chữ"), qsTr("Chữ mới"), function(t) { Doc.addText(t) }, qsTr("Thêm"), qsTr("Dùng {{TênCột}} để chèn dữ liệu.")) }
                     }
 
+                    SectionHeader {
+                        text: qsTr("Trường tự động"); Layout.fillWidth: true; Layout.leftMargin: Theme.s3; Layout.rightMargin: Theme.s3; Layout.topMargin: Theme.s2
+                        trailing: IconButton { objectName: "autoSettingsBtn"; iconName: "gear"; tip: qsTr("Cài đặt số thứ tự, ngày, câu hỏi khi in")
+                            implicitWidth: 26; implicitHeight: 26; onClicked: autoDlg.openAt(0) }
+                    }
+                    Flow {
+                        id: autoFlow
+                        Layout.fillWidth: true; Layout.leftMargin: Theme.s3; Layout.rightMargin: Theme.s3; spacing: Theme.s2
+                        readonly property real tw: Math.floor((ins.availableWidth - Theme.s3 * 2 - Theme.s2) / 2)
+                        property var smp: ({})
+                        property var uses: []
+                        function refresh() { smp = Doc.autoSample({}); uses = Doc.autoSettings().uses }
+                        Component.onCompleted: refresh()
+                        Connections { target: Doc; function onDocChanged() { autoFlow.refresh() } function onTemplateLoaded() { autoFlow.refresh() } }
+                        AutoTile { objectName: "autoSerial"; width: autoFlow.tw; iconName: "hash"; text: qsTr("Số thứ tự")
+                            sample: (autoFlow.smp.numbers || []).slice(0, 3).join(", ") + "…"; used: autoFlow.uses.indexOf("stt") >= 0
+                            tip: qsTr("Mỗi tem một số, tự tăng khi in"); onClicked: Doc.insertAutoField("serial") }
+                        AutoTile { width: autoFlow.tw; iconName: "crate"; text: qsTr("Thùng x/y")
+                            sample: qsTr("Thùng ") + (autoFlow.smp.numbers ? autoFlow.smp.numbers[0] : "") + "/" + (autoFlow.smp.total || 1)
+                            used: autoFlow.uses.indexOf("tong") >= 0
+                            tip: qsTr("Số thùng trên tổng số tem của lần in"); onClicked: Doc.insertAutoField("box") }
+                        AutoTile { width: autoFlow.tw; iconName: "calendar"; text: qsTr("Ngày in"); sample: autoFlow.smp.today || ""
+                            used: autoFlow.uses.indexOf("ngay") >= 0; tip: qsTr("Ngày sản xuất, tự lấy ngày bấm In")
+                            onClicked: Doc.insertAutoField("today") }
+                        AutoTile { width: autoFlow.tw; iconName: "hourglass"; text: qsTr("Hạn dùng"); sample: autoFlow.smp.expiry || ""
+                            used: autoFlow.uses.indexOf("hsd") >= 0; tip: qsTr("Ngày in cộng số ngày hoặc tháng bảo quản")
+                            onClicked: { Doc.insertAutoField("expiry"); if (!(Doc.autoSettings().dates.shelf > 0)) autoDlg.openAt(1) } }
+                        AutoTile { width: autoFlow.tw; iconName: "keyboard"; text: qsTr("Hỏi khi in"); sample: qsTr("Số lô, ca, người kiểm…")
+                            tip: qsTr("Ô app hỏi mỗi lần bấm In, gõ tay hoặc quét mã"); onClicked: autoDlg.openAt(2) }
+                        AutoTile { objectName: "autoGs1"; width: autoFlow.tw; iconName: "gs1"; text: qsTr("GS1-128"); sample: qsTr("Mã thùng chuẩn GS1")
+                            tint: Theme.accent; tintSoft: Theme.accentSoft
+                            tip: qsTr("GTIN, số lô, hạn dùng trong một mã vạch"); onClicked: gs1Dlg.openFor(false) }
+                    }
+
                     SectionHeader { text: qsTr("Ký hiệu nhanh"); Layout.fillWidth: true; Layout.leftMargin: Theme.s3; Layout.rightMargin: Theme.s3; Layout.topMargin: Theme.s2 }
                     Text { text: qsTr("Đang chọn một khối chữ thì ký hiệu được nối vào cuối chữ đó."); Layout.fillWidth: true
                         Layout.leftMargin: Theme.s3; Layout.rightMargin: Theme.s3; wrapMode: Text.Wrap
@@ -342,5 +376,9 @@ Panel {
     }
 
     // generic one-line text prompt (add text)
+    function openAutoFields(page) { autoDlg.openAt(page) }
+    function openGs1(edit) { gs1Dlg.openFor(edit) }
     TextPromptDialog { id: textPrompt }
+    AutoFieldsDialog { id: autoDlg }
+    Gs1Dialog { id: gs1Dlg }
 }

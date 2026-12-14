@@ -8,6 +8,9 @@ import copy
 
 from PySide6.QtCore import Property, QObject, QTimer, Signal, Slot
 
+from ..core import autofields, gs1
+from ..core.label_engine import code128_modules
+from ..core.models import PLACEHOLDER_RE
 from ..core.binding import bind_row_to_template
 from ..core.designer_geometry import render_workspace
 from ..core.editor import DOC_CHOICE_KEYS, DOC_NUMBER_KEYS, TYPE_LABELS, LabelEditor
@@ -28,6 +31,9 @@ DOC_KEYS = DOC_NUMBER_KEYS + tuple(DOC_CHOICE_KEYS)
 NOTES_VI = {
     'Undo': 'Đã hoàn tác', 'Redo': 'Đã làm lại', 'Printer profile loaded': 'Đã nạp hồ sơ máy in',
     'Paper settings changed': 'Đã đổi cài đặt khổ tem', 'Free text added': 'Đã thêm chữ',
+    'Automatic field added': 'Đã thêm trường tự động', 'GS1-128 barcode added': 'Đã thêm mã vạch GS1-128',
+    'Automatic fields changed': 'Đã lưu cài đặt trường tự động', 'Print condition changed': 'Đã đặt điều kiện in',
+    'Print condition removed': 'Đã bỏ điều kiện in', 'Barcode value changed': 'Đã cập nhật mã vạch', 'Distributed': 'Đã giãn đều',
     'Dynamic field(s) added': 'Đã thêm trường dữ liệu', 'Element added': 'Đã thêm phần tử', 'Shape added': 'Đã thêm hình',
     'Element(s) deleted': 'Đã xoá phần tử', 'Duplicated': 'Đã nhân bản', 'Pasted': 'Đã dán', 'Centered': 'Đã căn giữa',
     'Aligned': 'Đã căn chỉnh', 'Moved': 'Đã di chuyển', 'Layer order changed': 'Đã đổi thứ tự lớp', 'Rotated': 'Đã xoay',
@@ -54,6 +60,18 @@ def note_vi(note):
     return note
 
 
+def _bars_image(data, mod=3, height=96):
+    """Black-on-white Code 128 bars for the GS1 builder's live preview."""
+    from PIL import Image, ImageDraw
+    bars, total = code128_modules(data)
+    q = 10 * mod
+    img = Image.new("L", (total * mod + 2 * q, height), 255)
+    draw = ImageDraw.Draw(img)
+    for off, wd in bars:
+        draw.rectangle((q + off * mod, 0, q + (off + wd) * mod - 1, height - 1), fill=0)
+    return img
+
+
 class DocumentController(QObject):
     templateChanged = Signal()
     templateLoaded = Signal()      # a different template (or reload) replaced the document
@@ -77,6 +95,7 @@ class DocumentController(QObject):
         self._template_name = ''
         self._elements_model = ElementListModel(self)
         self._inspector_model = InspectorModel(self)
+        self._gs1_version = 0
         self._preview_version = 0
         self._workspace_rect = {'x': 0.0, 'y': 0.0, 'w': 1.0, 'h': 1.0}
         self._preview_error = ''
@@ -104,7 +123,16 @@ class DocumentController(QObject):
     def bound_cfg(self):
         """Template with the current data row applied (what is previewed and printed)."""
         row = self.row_provider()
-        return bind_row_to_template(self.cfg, row) if row else normalize_cfg(copy.deepcopy(self.cfg))
+        return bind_row_to_template(self.cfg, row or None)
+
+    def preview_cfg(self):
+        """What the canvas shows: the bound template with label 1 of the job numbered and sample print-time inputs."""
+        row = self.row_provider()
+        cfg = bind_row_to_template(self.cfg, row or None, preview=True)
+        if autofields.has_counter_tokens(cfg):
+            first = 1 + autofields.continued_offset(cfg, self._template_name)
+            cfg = autofields.resolve_counter_tokens(cfg, first, max(1, int(cfg.get('copies', 1))))
+        return cfg
 
     def set_snap(self, mm):
         self.editor.snap_mm = float(mm)
@@ -309,7 +337,7 @@ class DocumentController(QObject):
             self._render_again = True
             return
         try:
-            snapshot = self.bound_cfg()           # deep copy taken on the UI thread; the worker never sees self.cfg
+            snapshot = self.preview_cfg()         # deep copy taken on the UI thread; the worker never sees self.cfg
         except Exception as e:
             self._render_failed(str(e))
             return
@@ -470,6 +498,164 @@ class DocumentController(QObject):
     def elementBold(self, i):
         e = self.cfg['elements'][i] if 0 <= i < len(self.cfg['elements']) else {}
         return bool(e.get('bold'))
+
+    # ------------------------------------------------------------------ automatic fields, conditions, GS1-128
+    def _get_smart_guides(self):
+        return self.editor.smart_guides
+
+    def _set_smart_guides(self, v):
+        if bool(v) != self.editor.smart_guides:
+            self.editor.smart_guides = bool(v)
+            self.viewOptionsChanged.emit()
+
+    smartGuides = Property(bool, _get_smart_guides, _set_smart_guides, notify=viewOptionsChanged)
+
+    @Slot(result='QVariantMap')
+    def autoSettings(self):
+        cfg = self.cfg
+        return {'counter': autofields.counter_settings(cfg), 'dates': autofields.date_settings(cfg),
+                'prompts': autofields.prompts(cfg), 'formats': autofields.DATE_FORMATS,
+                'printed': autofields.continued_offset(dict(cfg, counter=dict(autofields.counter_settings(cfg), mode='continue')),
+                                                       self._template_name),
+                'uses': self._auto_uses()}
+
+    def _auto_uses(self):
+        """Which automatic tokens the template already uses (the settings dialog marks them)."""
+        found = set()
+        for e in self.cfg.get('elements', []):
+            for k in ('text', 'value'):
+                for m in PLACEHOLDER_RE.finditer(str(e.get(k, '') or '')):
+                    key = autofields.token_key(m.group(1))
+                    if key in autofields.SYSTEM_TOKENS:
+                        found.add(key[1:].lower())
+        return sorted(found)
+
+    @Slot('QVariantMap')
+    def setAutoSettings(self, values):
+        self._commit(self.editor.set_auto(dict(values)))
+
+    @Slot('QVariantMap', result='QVariantMap')
+    def autoSample(self, values):
+        """Live sample for the settings dialog: the first numbers and the dates as they would print now."""
+        cfg = dict(self.cfg)
+        cfg.update({k: dict(v) for k, v in dict(values).items() if k in ('counter', 'dates')})
+        total = max(1, int(self.bound_cfg().get('copies', 1)))
+        first = 1
+        if autofields.counter_settings(cfg)['mode'] == 'continue':
+            first += autofields.continued_offset(cfg, self._template_name)
+        nums = [autofields.format_counter(cfg, first + n) for n in range(3)]
+        return {'numbers': nums, 'last': autofields.format_counter(cfg, first + total - 1), 'total': total,
+                'today': autofields.date_value(cfg, '@NGAY'), 'expiry': autofields.date_value(cfg, '@HSD'),
+                'time': autofields.date_value(cfg, '@GIO')}
+
+    @Slot()
+    def resetCounter(self):
+        autofields.reset_counter(self.cfg, self._template_name)
+        self._schedule_render()
+
+    AUTO_TEXT = {'serial': ('{{@STT}}', 14.0), 'box': ('Thùng {{@STT}}/{{@TONG}}', 26.0),
+                 'today': ('NSX: {{@NGAY}}', 24.0), 'expiry': ('HSD: {{@HSD}}', 24.0), 'time': ('{{@GIO}}', 12.0)}
+
+    @Slot(str)
+    def insertAutoField(self, kind):
+        text, w = self.AUTO_TEXT.get(kind, (None, 0))
+        if text:
+            self._commit(self.editor.add_auto_text(tr(text) if kind == 'box' else text, w))
+
+    @Slot(str)
+    def insertPromptField(self, name):
+        if str(name).strip():
+            self._commit(self.editor.add_auto_text('{{' + str(name).strip() + '}}', 24.0))
+
+    @Slot('QStringList', result='QVariantMap')
+    def conditionInfo(self, columns):
+        """Condition of the selection, with the field names to choose from and a sentence describing it."""
+        cond = self.editor.selection_condition()
+        names = [str(c) for c in columns]
+        for p in autofields.prompts(self.cfg):
+            if p['name'] not in names:
+                names.append(p['name'])
+        for e in self.cfg.get('elements', []):
+            for k in ('text', 'value', 'path'):
+                for m in PLACEHOLDER_RE.finditer(str(e.get(k, '') or '')):
+                    n = m.group(1).strip()
+                    if not n.startswith('@') and n not in names:
+                        names.append(n)
+        if cond.get('field') and cond['field'] not in names:
+            names.insert(0, cond['field'])
+        return {'cond': cond, 'fields': names, 'text': tr(autofields.describe_condition(cond)) if not cond.get('legacy')
+                else tr('Điều kiện cũ: ') + cond['legacy']}
+
+    @Slot('QVariantMap', result=str)
+    def describeCondition(self, cond):
+        return tr(autofields.describe_condition(dict(cond)))
+
+    @Slot('QVariantMap', result=str)
+    def conditionVerdict(self, cond):
+        """"print" / "hide" for the data row on screen, "" when no data is loaded."""
+        row = self.row_provider()
+        cond = dict(cond)
+        if not row or not cond.get('field'):
+            return ''
+        from ..core.binding import field_value
+        v = field_value(self.cfg, row, dict(self.cfg.get('data_bindings', {})), cond['field'])
+        return 'print' if autofields.eval_condition(cond, v) else 'hide'
+
+    @Slot('QVariantMap')
+    def setCondition(self, cond):
+        self._commit(self.editor.set_condition(dict(cond)))
+
+    @Slot(str)
+    def insertGs1(self, value):
+        self._commit(self.editor.add_gs1(str(value)))
+
+    @Slot(str)
+    def setSelectedValue(self, value):
+        self._commit(self.editor.set_value_of_primary(str(value)))
+
+    @Slot(result=str)
+    def selectedValue(self):
+        ed = self.editor
+        if ed.primary is None or ed.primary >= len(ed.elements):
+            return ''
+        return str(ed.elements[ed.primary].get('value', '') or '')
+
+    @Slot(result=str)
+    def selectedSymbology(self):
+        ed = self.editor
+        if ed.primary is None or ed.primary >= len(ed.elements):
+            return ''
+        e = ed.elements[ed.primary]
+        return str(e.get('symbology', '') or '') if e.get('type') == 'barcode' else ''
+
+    @Slot(result='QVariantList')
+    def gs1Catalog(self):
+        return [dict(a, title=tr(a['title'])) for a in gs1.catalog()]
+
+    @Slot(str, result='QVariantMap')
+    def gs1Check(self, text):
+        """Fields, problems and the printed text of a GS1-128 value; also renders its bars for the builder."""
+        preview = bind_row_to_template({'elements': [{'type': 'barcode', 'value': text}],
+                                        'counter': self.cfg.get('counter'), 'dates': self.cfg.get('dates'),
+                                        'prompts': self.cfg.get('prompts')}, self.row_provider() or None, preview=True)
+        sample = preview['elements'][0]['value']
+        if autofields.has_counter_tokens(preview):
+            sample = autofields.resolve_counter_tokens(preview, 1, 1)['elements'][0]['value']
+        problems = gs1.validate(text)
+        ok = bool(gs1.parse(sample)) and '{{' not in sample and '[' not in sample and not problems
+        self._gs1_version += 1
+        if ok:
+            try:
+                self.provider.set_image('gs1', _bars_image(gs1.encode(sample)), ())
+            except Exception:
+                ok = False
+        return {'fields': [dict(f, title=tr(f['title'])) for f in gs1.builder_fields(text)],
+                'problems': [tr(p) for p in problems], 'human': gs1.human_text(sample),
+                'image': f'image://preview/gs1?v={self._gs1_version}' if ok else '', 'sample': sample}
+
+    @Slot(str, result=str)
+    def gs1CheckDigit(self, digits):
+        return gs1.check_digit(digits) if str(digits).isdigit() else ''
 
     # ------------------------------------------------------------------ edits
     @Slot(str, 'QVariant')

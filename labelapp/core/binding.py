@@ -1,6 +1,7 @@
 """Data binding: {{Column}} placeholders, per-element text options, and row -> template resolution."""
 import copy
 
+from . import autofields
 from .models import PLACEHOLDER_RE, is_printed, normalize_cfg
 
 def format_binding_value(key, v):
@@ -34,14 +35,45 @@ def resolve_row_value(row, column_name):
             return v
     return ""
 
-def replace_placeholders(value, row, bindings):
+def replace_placeholders(value, row, bindings, cfg=None, preview=False):
+    """Fill {{Field}} from the row. With `cfg`, system tokens and print-time inputs are filled too; the serial
+    counter tokens stay in place (they differ per printed label and are filled by the print service).
+    `row=None` leaves data columns untouched (designing with no data loaded)."""
     if not isinstance(value, str):
         return value
     def repl(m):
         key = m.group(1).strip()
+        if cfg is not None:
+            k = autofields.token_key(key)
+            if k in autofields.COUNTER_TOKENS:
+                return m.group(0)
+            if k in autofields.DATE_TOKENS:
+                return autofields.date_value(cfg, key)
+            pv = autofields.prompt_value(cfg, key, preview)
+            if pv is not None:
+                return pv
+        if row is None:
+            return m.group(0)
         col = bindings.get(key, key)
         return format_binding_value(key, resolve_row_value(row, col))
     return PLACEHOLDER_RE.sub(repl, value)
+
+
+def field_value(cfg, row, bindings, field, preview=False):
+    """Resolved text of one field name (data column, print-time input or system token)."""
+    return replace_placeholders("{{" + str(field).strip() + "}}", row or {}, bindings, cfg, preview)
+
+
+def element_prints(cfg, e, row, bindings, preview=False):
+    """False when the element's condition hides it for this row ("show_if" text, or the structured "cond")."""
+    if e.get("show_if") and not replace_placeholders(str(e["show_if"]), row, bindings, cfg, preview).strip():
+        return False
+    cond = e.get("cond")
+    if isinstance(cond, dict) and cond.get("field"):
+        if row is None and not autofields.is_system(cond["field"]) and autofields.prompt_value(cfg, cond["field"]) is None:
+            return True                  # no data loaded: keep it visible while designing
+        return autofields.eval_condition(cond, field_value(cfg, row, bindings, cond["field"], preview))
+    return True
 
 def apply_text_options(e, text):
     """Per-element text formatting: transform (upper/lower/title), prefix, suffix. Skipped when the text is empty."""
@@ -57,21 +89,24 @@ def apply_text_options(e, text):
         text = text.title()
     return f"{e.get('prefix', '') or ''}{text}{e.get('suffix', '') or ''}"
 
-def bind_row_to_template(template_cfg, row):
+def bind_row_to_template(template_cfg, row, preview=False):
+    """Template with one data row applied. `row=None` fills only dates and print-time inputs (no data loaded).
+    `preview` shows a sample for print-time inputs that have no value yet."""
     cfg = copy.deepcopy(normalize_cfg(template_cfg))
     bindings = dict(cfg.get("data_bindings", {}))
+    # Conditions are judged on the template's own text, before anything is replaced.
+    cfg["elements"] = [e for e in cfg["elements"] if element_prints(cfg, e, row, bindings, preview)]
     for e in cfg["elements"]:
         if "text" in e:
-            e["text"] = apply_text_options(e, replace_placeholders(e["text"], row, bindings))
+            e["text"] = replace_placeholders(e["text"], row, bindings, cfg, preview)
+            if row is not None:
+                e["text"] = apply_text_options(e, e["text"])
         if "value" in e:
-            e["value"] = replace_placeholders(e["value"], row, bindings)
+            e["value"] = replace_placeholders(e["value"], row, bindings, cfg, preview)
         if "path" in e:
-            e["path"] = replace_placeholders(e["path"], row, bindings)
-    # "show_if": "{{Field}}" -> element is dropped for rows where that field is empty.
-    cfg["elements"] = [e for e in cfg["elements"]
-                       if not e.get("show_if") or replace_placeholders(str(e["show_if"]), row, bindings).strip()]
+            e["path"] = replace_placeholders(e["path"], row, bindings, cfg, preview)
     copies_col = bindings.get("Copies", "Copies")
-    if row.get(copies_col) not in (None, ""):
+    if row is not None and row.get(copies_col) not in (None, ""):
         try:
             cfg["copies"] = max(1, int(float(row[copies_col])))
         except Exception:
@@ -91,7 +126,7 @@ def missing_fields(template_cfg, row):
     for e in cfg["elements"]:
         if not is_printed(e):
             continue                     # switched off for printing: its fields are not needed
-        if e.get("show_if") and not replace_placeholders(str(e["show_if"]), row, bindings).strip():
+        if not element_prints(cfg, e, row, bindings):
             continue
         for prop in ("text", "value", "path"):
             v = e.get(prop)
@@ -99,6 +134,8 @@ def missing_fields(template_cfg, row):
                 continue
             for m in PLACEHOLDER_RE.finditer(v):
                 key = m.group(1).strip()
+                if autofields.is_system(key) or autofields.prompt_value(cfg, key) is not None:
+                    continue             # filled by the app or asked for when printing
                 if not format_binding_value(key, resolve_row_value(row, bindings.get(key, key))).strip() and key not in missing:
                     missing.append(key)
     return missing
