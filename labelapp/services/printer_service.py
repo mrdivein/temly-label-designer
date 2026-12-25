@@ -106,6 +106,21 @@ def status_text(status):
     return ", ".join(names) if names else f"Windows status code: {status}"
 
 
+# Windows' own printer dialogs, by the switch printui.dll knows them as.
+_PRINTER_WINDOWS = {"properties": "/p", "queue": "/o", "preferences": "/e"}
+
+
+def open_printer_window(what, printer_name=""):
+    """Open a Windows printer window: "properties", "queue" or "preferences" of a printer, or "list" (Settings)."""
+    if os.name != "nt":
+        raise RuntimeError("Only available on Windows.")
+    if what == "list":
+        os.startfile("ms-settings:printers")
+        return
+    import subprocess
+    subprocess.Popen(["rundll32.exe", "printui.dll,PrintUIEntry", _PRINTER_WINDOWS[what], "/n", printer_name])
+
+
 def is_virtual_printer_name(name):
     low = str(name or "").lower()
     tokens = (

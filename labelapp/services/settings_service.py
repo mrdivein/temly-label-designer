@@ -143,14 +143,18 @@ def sources_path():
     return os.path.join(app_data_dir(), "data_sources.json")
 
 def load_sources():
-    """Saved Google Sheets + recent Excel files. Lives in the persistent app-data folder."""
-    base = {"sheets": [], "excel": []}
+    """Saved data sources: Google Sheets, Excel and JSON files, with the names given to files and when each was used."""
+    base = {"sheets": [], "excel": [], "json": [], "names": {}, "used": {}}
     try:
         with open(sources_path(), "r", encoding="utf-8") as f:
             data = json.load(f)
         if isinstance(data, dict):
             base["sheets"] = [x for x in data.get("sheets", []) if isinstance(x, dict) and x.get("url")]
-            base["excel"] = [x for x in data.get("excel", []) if isinstance(x, str)]
+            for k in ("excel", "json"):
+                base[k] = [x for x in data.get(k, []) if isinstance(x, str)]
+            for k in ("names", "used"):
+                if isinstance(data.get(k), dict):
+                    base[k] = {str(p): str(v) for p, v in data[k].items()}
     except Exception:
         pass
     return base
@@ -189,9 +193,59 @@ def remember_google_source(url, tab, name=None):
     save_sources(data)
     return entry
 
-def remember_excel_source(path):
+def remember_file_source(kind, path):
+    """Put an Excel or JSON file (kind "excel" | "json") at the front of the saved sources."""
     data = load_sources()
-    data["excel"] = [path] + [p for p in data["excel"] if p != path][:11]
+    data[kind] = [path] + [p for p in data[kind] if p != path][:49]
+    data["used"][path] = datetime.datetime.now().isoformat(timespec="seconds")
+    save_sources(data)
+
+def remember_excel_source(path):
+    remember_file_source("excel", path)
+
+def google_source_id(url, tab):
+    return f"google:{_sheet_key(url)}:{tab or ''}"
+
+def list_sources():
+    """Every saved source, most recently used first:
+    {id, kind, name, location, tab, last_used, missing}. `location` is the sheet link or the file path."""
+    data = load_sources()
+    out = [{"id": google_source_id(it["url"], it.get("tab")), "kind": "google",
+            "name": it.get("name") or default_sheet_name(it["url"], it.get("tab")), "location": it["url"],
+            "tab": it.get("tab") or "", "last_used": it.get("last_used") or "", "missing": False} for it in data["sheets"]]
+    for kind in ("excel", "json"):
+        out += [{"id": f"{kind}:{p}", "kind": kind, "name": data["names"].get(p) or os.path.basename(p), "location": p,
+                 "tab": "", "last_used": data["used"].get(p, ""), "missing": not os.path.exists(p)} for p in data[kind]]
+    return sorted(out, key=lambda s: s["last_used"], reverse=True)
+
+def find_source(source_id):
+    return next((s for s in list_sources() if s["id"] == source_id), None)
+
+def rename_source(source_id, name):
+    """Name a saved source; an empty name goes back to the default one."""
+    data = load_sources()
+    name = (name or "").strip()
+    kind, _, path = source_id.partition(":")
+    if kind == "google":
+        for it in data["sheets"]:
+            if google_source_id(it["url"], it.get("tab")) == source_id:
+                it["name"] = name or default_sheet_name(it["url"], it.get("tab"))
+    elif name:
+        data["names"][path] = name
+    else:
+        data["names"].pop(path, None)
+    save_sources(data)
+
+def remove_source(source_id):
+    """Forget a saved source. The file or the sheet itself is not touched."""
+    data = load_sources()
+    kind, _, path = source_id.partition(":")
+    if kind == "google":
+        data["sheets"] = [it for it in data["sheets"] if google_source_id(it["url"], it.get("tab")) != source_id]
+    elif kind in ("excel", "json"):
+        data[kind] = [p for p in data[kind] if p != path]
+        data["names"].pop(path, None)
+        data["used"].pop(path, None)
     save_sources(data)
 
 def backup_template_file(path, keep=5):

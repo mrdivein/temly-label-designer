@@ -1,5 +1,6 @@
-"""Google Sheet / Excel data sources."""
+"""Google Sheet / Excel / JSON data sources."""
 import csv
+import json
 import os
 import re
 import urllib.parse
@@ -62,6 +63,62 @@ def fetch_google_sheet_rows(url_or_id, sheet_name=None):
         data.append(row)
     return headers, data
 
+def _flat_record(obj, prefix=""):
+    """One JSON object as a flat row: {"size": {"w": 5}} -> {"size.w": 5}; simple lists become "a, b"."""
+    out = {}
+    for k, v in obj.items():
+        key = f"{prefix}{k}"
+        if isinstance(v, dict):
+            out.update(_flat_record(v, key + "."))
+        elif isinstance(v, list):
+            simple = all(not isinstance(x, (dict, list)) for x in v)
+            out[key] = ", ".join("" if x is None else str(x) for x in v) if simple else json.dumps(v, ensure_ascii=False)
+        else:
+            out[key] = v
+    return out
+
+def _json_table(items):
+    """(headers, rows) of a JSON list: objects, or lists whose first entry holds the column names."""
+    if items and all(isinstance(x, list) for x in items):
+        headers = make_unique_headers(items[0])
+        rows = [{h: (r[i] if i < len(r) else None) for i, h in enumerate(headers)} for r in items[1:]]
+    else:
+        flat = [_flat_record(x) for x in items if isinstance(x, dict)]
+        headers = list(dict.fromkeys(k for r in flat for k in r))
+        rows = [{h: r.get(h) for h in headers} for r in flat]
+    return headers, [r for r in rows if any(v not in (None, "") for v in r.values())]
+
+def read_json_tables(path):
+    """{table name: (headers, rows)} of a JSON or JSON Lines file. A list is one table; an object with several
+    lists inside gives one table per list, chosen in the UI like the sheets of an Excel file."""
+    with open(path, "r", encoding="utf-8-sig") as f:
+        text = f.read()
+    try:
+        data = json.loads(text)
+    except ValueError as e:
+        try:                                                 # JSON Lines: one object per line
+            data = [json.loads(line) for line in text.splitlines() if line.strip()]
+        except ValueError:
+            data = None
+        if not data:
+            raise RuntimeError(f"The JSON file is not valid: {e}")
+    if isinstance(data, dict) and "elements" in data and "width_mm" in data:
+        raise RuntimeError("This JSON file is a label template, not data. Open it with File > Import template.")
+    if isinstance(data, list):
+        candidates = {"": data}
+    elif isinstance(data, dict):
+        candidates = {str(k): v for k, v in data.items() if isinstance(v, list) and any(isinstance(x, (dict, list)) for x in v)}
+        if not candidates:
+            nested = list(data.values())
+            candidates = {"": nested if nested and all(isinstance(v, dict) for v in nested) else [data]}
+    else:
+        candidates = {}
+    tables = {k: _json_table(v) for k, v in candidates.items()}
+    tables = {k: t for k, t in tables.items() if t[1]}
+    if not tables:
+        raise RuntimeError("No data rows found in the JSON file.")
+    return tables
+
 def normalize_search_text(v):
     return "" if v is None else str(v).strip().lower()
 
@@ -73,7 +130,7 @@ _PREFERRED_SEARCH_COLUMNS = ["Barcode", "UPC", "UPC/EAN", "EAN", "Model", "SKU",
 
 
 class DataSet:
-    """Rows from an Excel sheet or a Google Sheet tab plus the filter / current-row state.
+    """Rows from an Excel sheet, a Google Sheet tab or a JSON file plus the filter / current-row state.
 
     Row dicts are keyed by (made-unique) header names exactly as the original application did, so templates and
     {{Column}} bindings behave identically.
@@ -84,31 +141,54 @@ class DataSet:
         self.rows = []
         self.filtered = []          # indices into rows
         self.current = 0
-        self.kind = ''              # 'excel' | 'google' | ''
+        self.kind = ''              # 'excel' | 'google' | 'json' | ''
         self.label = ''
-        self.excel_path = ''
+        self.title = ''             # name shown for a file source
+        self.path = ''
         self.sheet_names = []
         self.sheet = ''
         self._wb = None
+        self._tables = {}
 
     # -- loading
-    def load_excel(self, path, sheet=None):
+    def load_excel(self, path, sheet=None, title=None):
         from openpyxl import load_workbook
         self.close()
         wb = load_workbook(path, data_only=True, read_only=True)
         self._wb = wb
         self.kind = 'excel'
-        self.excel_path = path
+        self.path = path
+        self.title = title or os.path.basename(path)
         self.sheet_names = list(wb.sheetnames)
         name = sheet if sheet in self.sheet_names else (self.sheet_names[0] if self.sheet_names else '')
         self.load_sheet(name)
 
+    def load_json(self, path, table=None, title=None):
+        tables = read_json_tables(path)
+        self.close()
+        self._tables = tables
+        self.kind = 'json'
+        self.path = path
+        self.title = title or os.path.basename(path)
+        self.sheet_names = list(tables)
+        self.load_sheet(table if table in tables else self.sheet_names[0])
+
+    def set_title(self, title):
+        self.title = title
+        self.label = title if self.kind == 'google' or not self.sheet else f"{title} · {self.sheet}"
+
     def load_sheet(self, name):
+        if self.kind == 'json':
+            self.sheet = name
+            self.headers, self.rows = self._tables[name]
+            self.set_title(self.title)
+            self.reset_filter()
+            return
         if not self._wb:
             return
         self.sheet = name
         values = list(self._wb[name].iter_rows(values_only=True))
-        self.label = f"{os.path.basename(self.excel_path)} · {name}" if name else os.path.basename(self.excel_path)
+        self.set_title(self.title)
         if not values:
             self.headers, self.rows = [], []
         else:
@@ -142,6 +222,7 @@ class DataSet:
             except Exception:
                 pass
         self._wb = None
+        self._tables = {}
 
     # -- filtering / navigation
     def reset_filter(self):

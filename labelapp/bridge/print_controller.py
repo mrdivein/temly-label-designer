@@ -14,7 +14,8 @@ from ..core.compensation import compensation_from_measurements
 from ..core.test_patterns import (compare_sheet_geometry, make_barcode_quality_test_cfg, make_calibration_test_cfg,
                                   make_compare_sheet_cfg, make_ruler_overlay_cfg, make_text_quality_test_cfg)
 from ..services.print_service import ROUTE_DRIVER, ROUTE_ZPL, DriverJob, PrintService, default_route, describe_route
-from ..services.printer_service import enum_printers, is_virtual_printer_name, preferred_printer, printer_info, status_text
+from ..services.printer_service import (enum_printers, is_virtual_printer_name, open_printer_window, preferred_printer, printer_info,
+                                        status_text)
 from .models import QueueModel
 from .tasks import run_async
 
@@ -187,6 +188,14 @@ class PrintController(QObject):
         if info.get("orientation"): lines.append(f"Driver orientation: {info['orientation']}")
         lines += ["", "Windows cannot report the actual physical skew of the loaded paper."]
         return "\n".join(lines)
+
+    @Slot(str)
+    def openPrinterWindow(self, what):
+        """Windows' own window for the selected printer ("properties" | "queue" | "preferences") or the printer "list"."""
+        try:
+            open_printer_window(what, '' if what == 'list' else self._validated_printer())
+        except Exception as e:
+            self.error.emit('Windows printer window', str(e))
 
     def _validated_printer(self):
         if not self._printer:

@@ -4,7 +4,7 @@
 
 [Tiếng Việt](README.md) | English
 
-A free label designer for Windows. Draw a label once, connect it to an Excel file or a Google Sheet, and print one label per row.
+A free label designer for Windows. Draw a label once, connect it to an Excel file, a JSON file or a Google Sheet, and print one label per row.
 
 [Download the latest installer](https://github.com/mrdivein/temly-label-designer/releases/latest) (Windows 10 and 11)
 
@@ -14,7 +14,7 @@ A free label designer for Windows. Draw a label once, connect it to an Excel fil
 
 **Label design.** Drag text, barcodes, QR codes, logos, boxes and lines onto the label. All sizes are in millimetres. Barcode types: Code 128, GS1-128, EAN-13, EAN-8, UPC-A, Code 39 and ITF.
 
-**Spreadsheet data.** Type `{{ColumnName}}` where a value should go, for example `{{Price}}`. Print the current row, a few selected rows or the whole sheet. With a scanner, scan a barcode to find its row and print it.
+**Data from Excel, Google Sheets or JSON.** Type `{{ColumnName}}` where a value should go, for example `{{Price}}`. Print the current row, a few selected rows or the whole sheet. With a scanner, scan a barcode to find its row and print it. Temly keeps the sources you have opened; rename or remove them in **Data > Manage data sources**.
 
 **Serial numbers, print dates, expiry dates.** Temly fills these in as it prints. For a batch number or a shift, set up a question that is asked when you press Print.
 
@@ -39,6 +39,7 @@ Shipping, seal and retail symbols are under **Symbols**:
 - Label printers that understand ZPL, such as Zebra: press **Print**. Temly sends the label image directly, at the printer's own DPI.
 - Printers that do not understand ZPL, including laser and inkjet: choose **Print method: Windows driver** in the print dialog. Temly remembers the choice for each printer.
 - Not sure whether yours understands ZPL? Print a single test label first.
+- The gear button next to the printer name opens the Windows properties, queue and preferences windows for that printer.
 
 ## Install
 

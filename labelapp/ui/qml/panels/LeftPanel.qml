@@ -14,6 +14,8 @@ Panel {
     readonly property int tabData: 2
     signal openExcel()
     signal openGoogle()
+    signal openJson()
+    signal openSources()
     signal addFieldRequested()
     signal addImageRequested()
     signal printQueue(string scope)
@@ -288,6 +290,8 @@ Panel {
                 id: dataTab
                 onOpenExcel: p.openExcel()
                 onOpenGoogle: p.openGoogle()
+                onOpenJson: p.openJson()
+                onOpenSources: p.openSources()
                 onPrintQueue: (scope) => p.printQueue(scope)
                 onOpenBatchScan: p.openBatchScan()
             }

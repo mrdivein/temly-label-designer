@@ -1,4 +1,4 @@
-"""DataController: Excel / Google Sheet data rows, search, current row and saved sources."""
+"""DataController: Excel / Google Sheet / JSON data rows, search, current row and saved sources."""
 import os
 
 from PySide6.QtCore import Property, QObject, QTimer, QUrl, Signal, Slot
@@ -6,7 +6,8 @@ from PySide6.QtCore import Property, QObject, QTimer, QUrl, Signal, Slot
 from ..paths import to_local_path
 from ..core.binding import format_binding_value, resolve_row_value
 from ..services.datasource_service import DataSet, fetch_google_sheet_rows
-from ..services.settings_service import (load_sources, remember_excel_source, remember_google_source, save_sources)
+from ..services.settings_service import (find_source, google_source_id, list_sources, remember_file_source,
+                                         remember_google_source, remove_source, rename_source)
 from ..services.workspace_service import Workspace
 from .models import RowsTableModel
 from .tasks import run_async
@@ -31,6 +32,7 @@ class DataController(QObject):
         self.ds = DataSet()
         self._model = RowsTableModel(self)
         self._loading = False
+        self._source_id = ''            # saved source the rows came from
         self._query = ''
         self._selected_view_rows = []
         self._row_timer = QTimer(self)
@@ -106,15 +108,10 @@ class DataController(QObject):
 
     loading = Property(bool, _get_loading, notify=loadingChanged)
 
-    def _get_saved_sheets(self):
-        return load_sources()['sheets']
+    def _get_sources(self):
+        return [dict(s, active=s['id'] == self._source_id) for s in list_sources()]
 
-    savedSheets = Property('QVariantList', _get_saved_sheets, notify=sourcesChanged)
-
-    def _get_recent_excel(self):
-        return [{'path': p, 'name': os.path.basename(p)} for p in load_sources()['excel'] if os.path.exists(p)]
-
-    recentExcel = Property('QVariantList', _get_recent_excel, notify=sourcesChanged)
+    sources = Property('QVariantList', _get_sources, notify=sourcesChanged)
 
     def _get_google_defaults(self):
         return {'url': self.workspace.get('google_sheet_url', ''), 'tab': self.workspace.get('google_sheet_tab', 'LABEL DATA')}
@@ -150,26 +147,37 @@ class DataController(QObject):
     # ------------------------------------------------------------------ loading
     @Slot(str)
     def loadExcel(self, path_or_url):
-        path = _local(path_or_url)
+        self._load_file('excel', _local(path_or_url))
+
+    @Slot(str)
+    def loadJson(self, path_or_url):
+        self._load_file('json', _local(path_or_url))
+
+    def _load_file(self, kind, path):
         self._set_loading(True)
         self.message.emit(f'Đang mở {os.path.basename(path)}…')
+        path_key = f'last_{kind}_path'
+        source_id = f'{kind}:{path}'
+        sheet = self.workspace.get('last_sheet') if self.workspace.get(path_key) == path else None
+        title = (find_source(source_id) or {}).get('name')
 
         def work():
             ds = DataSet()
-            ds.load_excel(path, self.workspace.get('last_sheet') if self.workspace.get('last_excel_path') == path else None)
+            (ds.load_json if kind == 'json' else ds.load_excel)(path, sheet, title)
             return ds
 
         def done(ds):
             self._set_loading(False)
-            remember_excel_source(path)
-            self.workspace.update(last_excel_path=path, data_source='excel', last_sheet=ds.sheet)
-            self._install(ds, f'Excel loaded: {os.path.basename(path)} — {len(ds.rows)} rows')
+            remember_file_source(kind, path)
+            self.workspace.update(**{path_key: path, 'data_source': kind, 'last_sheet': ds.sheet})
+            self._source_id = source_id
+            self._install(ds, f'Đã mở {ds.title} — {len(ds.rows)} dòng')
 
-        run_async(work, done, self._fail('Excel error'))
+        run_async(work, done, self._fail('JSON error' if kind == 'json' else 'Excel error'))
 
     @Slot(str)
     def selectSheet(self, name):
-        if self.ds.kind != 'excel' or name == self.ds.sheet:
+        if self.ds.kind not in ('excel', 'json') or name == self.ds.sheet:
             return
         old = self.ds
         self._set_loading(True)
@@ -194,7 +202,9 @@ class DataController(QObject):
         run_async(work, done, self._fail('Excel error'))
 
     @Slot(str, str, str)
-    def loadGoogle(self, url, tab, name=''):
+    @Slot(str, str, str, str)
+    def loadGoogle(self, url, tab, name='', replaces=''):
+        """Load a sheet tab. `replaces` is the id of the saved source being edited: it is dropped once this one loads."""
         url = (url or '').strip()
         tab = (tab or '').strip()
         self._set_loading(True)
@@ -210,6 +220,9 @@ class DataController(QObject):
             self._set_loading(False)
             headers, rows = res
             entry = remember_google_source(url, tab or 'LABEL DATA', name or None)
+            self._source_id = google_source_id(url, tab or 'LABEL DATA')
+            if replaces and replaces != self._source_id:
+                remove_source(replaces)
             self.workspace.update(google_sheet_url=url, google_sheet_tab=tab or 'LABEL DATA', data_source='google')
             ds = DataSet()
             ds.set_google(headers, rows, url, tab or None, entry.get('name'))
@@ -217,39 +230,57 @@ class DataController(QObject):
 
         run_async(work, done, self._fail('Google Sheet error'))
 
-    @Slot(int)
-    def loadSavedGoogle(self, i):
-        sheets = load_sources()['sheets']
-        if 0 <= i < len(sheets):
-            it = sheets[i]
-            self.loadGoogle(it['url'], it.get('tab') or '', it.get('name') or '')
+    @Slot(str)
+    def openSource(self, source_id):
+        s = find_source(source_id)
+        if s is None:
+            return
+        if s['kind'] == 'google':
+            self.loadGoogle(s['location'], s['tab'], s['name'])
+        else:
+            self._load_file(s['kind'], s['location'])
 
-    @Slot(int)
-    def removeSavedGoogle(self, i):
-        data = load_sources()
-        if 0 <= i < len(data['sheets']):
-            data['sheets'].pop(i)
-            save_sources(data)
-            self.sourcesChanged.emit()
+    @Slot(str, str)
+    def renameSource(self, source_id, name):
+        rename_source(source_id, name)
+        s = find_source(source_id)
+        if s and source_id == self._source_id:
+            self.ds.set_title(s['name'])
+            self.dataChanged.emit()
+        self.sourcesChanged.emit()
+
+    @Slot(str)
+    def removeSource(self, source_id):
+        """Forget a saved source (never the file or sheet itself). The one in use is closed as well."""
+        remove_source(source_id)
+        if source_id == self._source_id:
+            self._source_id = ''
+            self.workspace.update(data_source='', last_excel_path='', last_json_path='', google_sheet_url='')
+            self._install(DataSet(), 'Đã đóng dữ liệu.')
+        self.sourcesChanged.emit()
+
+    def _load_last(self):
+        """Load the source used last. False when there is none (or its file is gone)."""
+        ws = self.workspace
+        kind = ws.get('data_source')
+        if kind == 'google' and ws.get('google_sheet_url'):
+            self.loadGoogle(ws.get('google_sheet_url'), ws.get('google_sheet_tab', ''), '')
+            return True
+        kind = 'json' if kind == 'json' else 'excel'
+        path = ws.get(f'last_{kind}_path')
+        if path and os.path.exists(path):
+            self._load_file(kind, path)
+            return True
+        return False
 
     @Slot()
     def reload(self):
-        src = self.workspace.get('data_source')
-        if src == 'google' and self.workspace.get('google_sheet_url'):
-            self.loadGoogle(self.workspace.get('google_sheet_url'), self.workspace.get('google_sheet_tab', ''), '')
-        elif self.workspace.get('last_excel_path') and os.path.exists(self.workspace.get('last_excel_path')):
-            self.loadExcel(self.workspace.get('last_excel_path'))
-        else:
+        if not self._load_last():
             self.error.emit('Reload Data', 'No saved data source. Load an Excel file or Google Sheet first.')
 
     def restore_last(self):
         """Quietly bring back the data source of the previous session."""
-        src = self.workspace.get('data_source')
-        p = self.workspace.get('last_excel_path')
-        if src == 'google' and self.workspace.get('google_sheet_url'):
-            self.reload()
-        elif p and os.path.exists(p):
-            self.loadExcel(p)
+        self._load_last()
 
     # ------------------------------------------------------------------ navigation / search
     @Slot(str)

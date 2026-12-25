@@ -4,7 +4,7 @@
 
 Tiếng Việt | [English](README.en.md)
 
-Phần mềm thiết kế và in tem nhãn trên Windows, miễn phí. Bạn vẽ mẫu tem một lần, nối với file Excel hoặc Google Sheet, rồi in mỗi dòng dữ liệu thành một tem.
+Phần mềm thiết kế và in tem nhãn trên Windows, miễn phí. Bạn vẽ mẫu tem một lần, nối với file Excel, JSON hoặc Google Sheet, rồi in mỗi dòng dữ liệu thành một tem.
 
 [Tải bản cài đặt mới nhất](https://github.com/mrdivein/temly-label-designer/releases/latest) (Windows 10 và 11)
 
@@ -14,7 +14,7 @@ Phần mềm thiết kế và in tem nhãn trên Windows, miễn phí. Bạn v�
 
 **Vẽ tem.** Kéo thả chữ, mã vạch, mã QR, logo, khung và đường kẻ. Mọi kích thước tính bằng mm. Mã vạch có Code 128, GS1-128, EAN-13, EAN-8, UPC-A, Code 39 và ITF.
 
-**Lấy dữ liệu từ bảng tính.** Gõ `{{TênCột}}` vào chỗ cần điền, ví dụ `{{Price}}`. In dòng đang xem, vài dòng đã chọn hoặc cả bảng. Có máy quét thì quét mã vạch để tìm đúng dòng rồi in.
+**Lấy dữ liệu từ Excel, Google Sheet, JSON.** Gõ `{{TênCột}}` vào chỗ cần điền, ví dụ `{{Price}}`. In dòng đang xem, vài dòng đã chọn hoặc cả bảng. Có máy quét thì quét mã vạch để tìm đúng dòng rồi in. Các nguồn đã mở được lưu lại; đổi tên hoặc xoá chúng trong **Dữ liệu > Quản lý bộ dữ liệu**.
 
 **Số thứ tự, ngày in, hạn dùng.** Temly tự điền khi in. Số lô hay ca làm thì đặt thành câu hỏi để nhập lúc bấm in.
 
@@ -39,6 +39,7 @@ Ký hiệu vận chuyển, niêm phong và bán hàng có sẵn trong mục **Bi
 - Máy in tem hiểu lệnh ZPL, ví dụ Zebra: bấm **In tem**. Temly gửi thẳng ảnh tem theo đúng DPI của máy.
 - Máy không hiểu ZPL, kể cả máy laser và máy phun: chọn **Cách in: Driver Windows** trong hộp thoại in. Temly nhớ lựa chọn này cho từng máy.
 - Không chắc máy của mình có hiểu ZPL không thì in thử một tem trước.
+- Nút bánh răng cạnh tên máy in mở thẳng cửa sổ thuộc tính, hàng đợi và tuỳ chọn in của Windows.
 
 ## Cài đặt
 

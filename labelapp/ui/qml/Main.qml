@@ -146,7 +146,9 @@ C.ApplicationWindow {
             AppMenu {
                 title: qsTr("Dữ liệu")
                 AppMenuItem { text: qsTr("Mở tệp Excel…"); hint: "Ctrl+O"; onTriggered: excelDialog.open() }
-                AppMenuItem { text: "Google Sheet…"; onTriggered: googleDlg.open() }
+                AppMenuItem { text: qsTr("Mở tệp JSON…"); onTriggered: jsonDialog.open() }
+                AppMenuItem { text: "Google Sheet…"; onTriggered: googleDlg.openNew() }
+                AppMenuItem { text: qsTr("Quản lý bộ dữ liệu…"); onTriggered: sourcesDlg.open() }
                 AppMenuItem { text: qsTr("Tải lại dữ liệu"); hint: "F5"; enabled: Data.hasData; onTriggered: Data.reload() }
                 AppMenuSeparator {}
                 AppMenuItem { text: qsTr("Dòng trước"); hint: "PgUp"; enabled: Data.hasData; onTriggered: Data.step(-1) }
@@ -166,11 +168,13 @@ C.ApplicationWindow {
                 AppMenu {
                     title: qsTr("Cách in của máy này")
                     AppMenuItem { text: qsTr("ZPL, cho máy in tem"); checkable: true; checked: Printing.routeKind === "zpl"
-                        enabled: Printing.printer.length > 0 && !Printing.isVirtualPrinter; onTriggered: Printing.routeKind = "zpl" }
+                        enabled: Printing.printer.length > 0 && !Printing.isVirtualPrinter; onTriggered: { Printing.routeKind = "zpl"; checked = Qt.binding(() => Printing.routeKind === "zpl") } }
                     AppMenuItem { text: qsTr("Driver Windows, cho máy in khác"); checkable: true; checked: Printing.routeKind === "driver"
-                        enabled: Printing.printer.length > 0 && !Printing.isVirtualPrinter; onTriggered: Printing.routeKind = "driver" }
+                        enabled: Printing.printer.length > 0 && !Printing.isVirtualPrinter; onTriggered: { Printing.routeKind = "driver"; checked = Qt.binding(() => Printing.routeKind === "driver") } }
                 }
                 AppMenuItem { text: qsTr("Hồ sơ máy in…"); onTriggered: profilesDlg.open() }
+                AppMenuItem { text: qsTr("Thuộc tính máy in (Windows)…"); enabled: Printing.printer.length > 0; onTriggered: Printing.openPrinterWindow("properties") }
+                AppMenuItem { text: qsTr("Hàng đợi in (Windows)…"); enabled: Printing.printer.length > 0; onTriggered: Printing.openPrinterWindow("queue") }
                 AppMenuItem { text: qsTr("Thông tin máy in…"); onTriggered: msg.show(qsTr("Thông tin máy in"), Printing.printerSummary()) }
                 AppMenuItem { text: qsTr("Đo && áp dụng bù sai số…"); onTriggered: compDlg.open() }
             }
@@ -182,7 +186,9 @@ C.ApplicationWindow {
                 var e = Doc.saveTemplateAs(n); if (e.length) msg.show(qsTr("Lưu mẫu"), e); else Lib.refresh() }, qsTr("Lưu"), qsTr("Mẫu được lưu vào thư viện mẫu."))
             onOpenLibrary: library.open()
             onOpenExcel: excelDialog.open()
-            onOpenGoogle: googleDlg.open()
+            onOpenGoogle: googleDlg.openNew()
+            onOpenJson: jsonDialog.open()
+            onOpenSources: sourcesDlg.open()
             onAddField: fieldPicker.open()
             onNewTemplate: newTpl.open()
             onOpenGallery: gallery.open()
@@ -227,7 +233,9 @@ C.ApplicationWindow {
             C.SplitView.minimumWidth: 270
             C.SplitView.maximumWidth: 560
             onOpenExcel: excelDialog.open()
-            onOpenGoogle: googleDlg.open()
+            onOpenGoogle: googleDlg.openNew()
+            onOpenJson: jsonDialog.open()
+            onOpenSources: sourcesDlg.open()
             onAddFieldRequested: fieldPicker.open()
             onAddImageRequested: { imageDialog.forProperty = false; imageDialog.open() }
             onPrintQueue: (scope) => win.openQueue(scope)
@@ -306,6 +314,14 @@ C.ApplicationWindow {
     BatchScanDialog { id: batchScan; objectName: "batchScan" }
     BatchDialog { id: batch; objectName: "batch" }
     GoogleSheetDialog { id: googleDlg; objectName: "googleDlg" }
+    DataSourcesDialog {
+        id: sourcesDlg; objectName: "sourcesDlg"
+        onAddExcel: { close(); excelDialog.open() }
+        onAddGoogle: { close(); googleDlg.openNew() }
+        onAddJson: { close(); jsonDialog.open() }
+        onEditGoogle: (s) => { close(); googleDlg.openEdit(s) }
+        onRenameRequested: (s) => textPrompt.openFor(qsTr("Tên bộ dữ liệu"), s.name, function(n) { Data.renameSource(s.id, n) }, qsTr("Lưu"))
+    }
     FieldPickerDialog { id: fieldPicker; objectName: "fieldPicker" }
     NewTemplateDialog { id: newTpl; objectName: "newTpl"; onCreated: left.tab = 1 }
     TemplateLibraryDialog {
@@ -351,6 +367,12 @@ C.ApplicationWindow {
         title: qsTr("Mở tệp Excel")
         nameFilters: [qsTr("Tệp Excel (*.xlsx *.xlsm)"), qsTr("Tất cả tệp (*)")]
         onAccepted: Data.loadExcel(App.toLocalPath(selectedFile))
+    }
+    FileDialog {
+        id: jsonDialog
+        title: qsTr("Mở tệp JSON")
+        nameFilters: [qsTr("Dữ liệu JSON (*.json *.jsonl)"), qsTr("Tất cả tệp (*)")]
+        onAccepted: Data.loadJson(App.toLocalPath(selectedFile))
     }
     FileDialog {
         id: importDialog
