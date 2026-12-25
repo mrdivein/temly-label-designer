@@ -52,6 +52,8 @@ Temly downloads new versions by itself and installs them when you press restart 
 
 ## Install on a Mac
 
+Needs macOS 14.4 or later.
+
 1. Download the `.dmg` from [Releases](https://github.com/mrdivein/temly-label-designer/releases/latest): `mac-arm64` for Apple chips (M1 and later), `mac-x86_64` for Intel.
 2. Open it and drag **Temly** to **Applications**.
 3. Temly is not signed with Apple, so macOS blocks it the first time. Go to **System Settings > Privacy & Security**, scroll down and press **Open Anyway**. This is needed once.

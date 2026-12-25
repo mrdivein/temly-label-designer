@@ -52,6 +52,8 @@ Temly tự tải bản mới, rồi cài khi bạn bấm khởi động lại ho
 
 ## Cài đặt trên Mac
 
+Cần macOS 14.4 trở lên.
+
 1. Tải file `.dmg` ở [trang Releases](https://github.com/mrdivein/temly-label-designer/releases/latest): `mac-arm64` cho máy chip Apple (M1 trở lên), `mac-x86_64` cho máy chip Intel.
 2. Mở file, kéo **Temly** vào **Applications**.
 3. Temly chưa có chữ ký Apple nên lần mở đầu tiên macOS sẽ chặn. Vào **System Settings > Privacy & Security**, kéo xuống và bấm **Open Anyway**. Chỉ cần làm một lần.
