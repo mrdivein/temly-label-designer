@@ -9,12 +9,13 @@ import "dialogs"
 
 C.ApplicationWindow {
     id: win
-    width: App.windowState.w || 1480
-    height: App.windowState.h || 900
-    x: App.windowState.x !== undefined ? App.windowState.x : 80
+    // never larger than the screen it opens on (laptops, or a smaller screen than last time)
+    width: Math.min(App.windowState.w || 1480, Screen.desktopAvailableWidth)
+    height: Math.min(App.windowState.h || 900, Screen.desktopAvailableHeight - 30)
+    x: App.windowState.x !== undefined ? App.windowState.x : Math.min(80, Math.max(0, (Screen.desktopAvailableWidth - width) / 2))
     y: App.windowState.y !== undefined ? App.windowState.y : 60
-    minimumWidth: 1060
-    minimumHeight: 640
+    minimumWidth: Math.min(1060, Screen.desktopAvailableWidth)
+    minimumHeight: 600
     visible: true
     title: App.appName + (Doc.templateName.length ? "  —  " + Doc.templateName.replace(/\.json$/i, "") : "") + (Doc.dirty ? "  •" : "")
     color: Theme.bg
@@ -163,18 +164,20 @@ C.ApplicationWindow {
                 AppMenuItem { text: qsTr("In tem hiện tại"); hint: "Ctrl+P"; onTriggered: win.doPrint("current") }
                 AppMenuItem { text: qsTr("In các dòng đã chọn…"); enabled: Data.hasData; onTriggered: win.openQueue("selected") }
                 AppMenuItem { text: qsTr("In tất cả các dòng…"); enabled: Data.hasData; onTriggered: win.openQueue("all") }
-                AppMenuItem { text: qsTr("In PDF vector qua driver Windows…"); onTriggered: win.doPrint("driver") }
+                AppMenuItem { text: qsTr("In PDF vector qua driver máy in…"); onTriggered: win.doPrint("driver") }
                 AppMenuSeparator {}
                 AppMenu {
                     title: qsTr("Cách in của máy này")
                     AppMenuItem { text: qsTr("ZPL, cho máy in tem"); checkable: true; checked: Printing.routeKind === "zpl"
                         enabled: Printing.printer.length > 0 && !Printing.isVirtualPrinter; onTriggered: { Printing.routeKind = "zpl"; checked = Qt.binding(() => Printing.routeKind === "zpl") } }
-                    AppMenuItem { text: qsTr("Driver Windows, cho máy in khác"); checkable: true; checked: Printing.routeKind === "driver"
+                    AppMenuItem { text: qsTr("Driver máy in, cho máy in khác"); checkable: true; checked: Printing.routeKind === "driver"
                         enabled: Printing.printer.length > 0 && !Printing.isVirtualPrinter; onTriggered: { Printing.routeKind = "driver"; checked = Qt.binding(() => Printing.routeKind === "driver") } }
                 }
                 AppMenuItem { text: qsTr("Hồ sơ máy in…"); onTriggered: profilesDlg.open() }
-                AppMenuItem { text: qsTr("Thuộc tính máy in (Windows)…"); enabled: Printing.printer.length > 0; onTriggered: Printing.openPrinterWindow("properties") }
-                AppMenuItem { text: qsTr("Hàng đợi in (Windows)…"); enabled: Printing.printer.length > 0; onTriggered: Printing.openPrinterWindow("queue") }
+                AppMenuItem { visible: App.isMac; height: visible ? implicitHeight : 0; text: qsTr("Hàng đợi in…"); enabled: Printing.printer.length > 0; onTriggered: Printing.openPrinterWindow("queue") }
+                AppMenuItem { visible: App.isMac; height: visible ? implicitHeight : 0; text: qsTr("Cài đặt máy in của macOS…"); onTriggered: Printing.openPrinterWindow("list") }
+                AppMenuItem { visible: !App.isMac; height: visible ? implicitHeight : 0; text: qsTr("Thuộc tính máy in (Windows)…"); enabled: Printing.printer.length > 0; onTriggered: Printing.openPrinterWindow("properties") }
+                AppMenuItem { visible: !App.isMac; height: visible ? implicitHeight : 0; text: qsTr("Hàng đợi in (Windows)…"); enabled: Printing.printer.length > 0; onTriggered: Printing.openPrinterWindow("queue") }
                 AppMenuItem { text: qsTr("Thông tin máy in…"); onTriggered: msg.show(qsTr("Thông tin máy in"), Printing.printerSummary()) }
                 AppMenuItem { text: qsTr("Đo && áp dụng bù sai số…"); onTriggered: compDlg.open() }
             }

@@ -1,7 +1,7 @@
 """Print orchestration: the proven pipeline from the original App, without any UI.
 
 ZPL route:     VECTOR master PDF -> one rasterisation at printer DPI -> ZPL ^GFA -> RAW spooler job.
-Driver route:  VECTOR PDF, one page per label -> Windows driver. Always used for virtual printers (PDF/XPS...).
+Driver route:  VECTOR PDF, one page per label -> printer driver. Always used for virtual printers (PDF/XPS...).
 """
 import csv
 import datetime
@@ -14,7 +14,7 @@ from ..core.binding import bind_row_to_template
 from ..core.pdf_export import (compare_print_rasters, rasterize_exact_print_pdf, render_print_hq, save_exact_print_pdf)
 from ..core.preflight import preflight_checks
 from ..core.units import DEFAULT_DPI
-from .printer_service import (build_raw_gzpl, is_virtual_printer_name, print_pdf_via_windows_driver, raw_print)
+from .printer_service import (build_raw_gzpl, is_virtual_printer_name, print_pdf_via_driver, raw_print)
 from .settings_service import create_session_dir, safe_filename
 
 
@@ -25,7 +25,7 @@ _OFFICE_PRINTERS = ("laserjet", "officejet", "deskjet", "designjet", "inkjet", "
 
 
 def default_route(printer):
-    """How a printer is driven until the user chooses: ZPL for label printers, the Windows driver for the rest."""
+    """How a printer is driven until the user chooses: ZPL for label printers, the printer driver for the rest."""
     low = str(printer or "").lower()
     if is_virtual_printer_name(printer) or any(t in low for t in _OFFICE_PRINTERS):
         return ROUTE_DRIVER
@@ -33,7 +33,7 @@ def default_route(printer):
 
 
 def describe_route(route):
-    return "Driver Windows" if route == ROUTE_DRIVER else "ZPL"
+    return "Driver" if route == ROUTE_DRIVER else "ZPL"
 
 
 class DriverJob:
@@ -160,7 +160,7 @@ class PrintService:
     def send_driver_job(self, job, printer, row=None):
         path = self.proof_pdf_path("DRIVER_PRINT", row)
         job.save(path)
-        print_pdf_via_windows_driver(path, printer)
+        print_pdf_via_driver(path, printer)
         return path
 
     def make_proof(self, cfg, row=None):

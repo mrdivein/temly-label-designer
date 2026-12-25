@@ -11,6 +11,11 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      publish: ${{ steps.ver.outputs.publish }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -23,12 +28,55 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
 
+      - name: Is this a new version on the default branch?
+        id: ver
+        run: |
+          VER=$(python -c "import re;print(re.search(r'__version__\s*=\s*\"([^\"]+)\"', open('labelapp/version.py').read()).group(1))")
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" != pull_request ] && [ "$GITHUB_REF" = "refs/heads/${{ github.event.repository.default_branch }}" ] \
+             && ! gh release view "v$VER" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # The Mac app, for Apple and Intel processors. Pull requests build it too: the .dmg is kept with the run for trying out.
+  mac:
+    needs: test
+    if: github.event_name == 'pull_request' || needs.test.outputs.publish == 'true'
+    strategy:
+      matrix:
+        os: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      # The Qt add-ons (web engine, 3D...) are not used and would triple the size of the app.
+      - run: |
+          sed -i '' 's/^PySide6$/PySide6_Essentials/' requirements.txt
+          pip install -r requirements.txt -r requirements-dev.txt pyinstaller
+      - run: python -m pytest -q tests
+      - run: pyinstaller --noconfirm packaging_qt.spec
+      - name: The built app starts
+        run: |
+          dist/Temly.app/Contents/MacOS/Temly & PID=$!
+          sleep 12; kill -0 $PID; kill $PID
+      - run: installer/make_dmg.sh "${{ needs.test.outputs.version }}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Temly-${{ matrix.os }}
+          path: |
+            dist/*.dmg
+            dist/latest-mac-*.json
+
   # A new __version__ in labelapp/version.py on the default branch builds the Windows installer and publishes it,
-  # with latest.json, as a GitHub Release of this repository. Installed apps pick it up within 4 hours.
+  # with the Mac disk images and the latest*.json files, as a GitHub Release of this repository. Installed apps pick it up within 4 hours.
   # A version that already has a release is skipped. Needs the repository to be public (apps read releases anonymously).
   release:
-    needs: test
-    if: github.event_name != 'pull_request' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    needs: [test, mac]
+    if: needs.test.outputs.publish == 'true'
     runs-on: windows-latest
     permissions:
       contents: write
@@ -39,41 +87,30 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v7
-      - name: Check whether this version is already released
-        id: ver
-        run: |
-          VER=$(python -c "import re;print(re.search(r'__version__\s*=\s*\"([^\"]+)\"', open('labelapp/version.py').read()).group(1))")
-          echo "version=$VER" >> "$GITHUB_OUTPUT"
-          if gh release view "v$VER" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Release v$VER already exists, skipped"
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-          fi
-      - if: steps.ver.outputs.skip == 'false'
-        uses: actions/setup-python@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Build app
-        if: steps.ver.outputs.skip == 'false'
         run: |
           pip install -r requirements.txt pyinstaller
           pyinstaller --noconfirm packaging_qt.spec
       - name: Build installer
-        if: steps.ver.outputs.skip == 'false'
         run: |
           ISCC="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
           if [ ! -f "$ISCC" ]; then choco install innosetup -y --no-progress; fi
-          MSYS_NO_PATHCONV=1 "$ISCC" "/DAppVersion=${{ steps.ver.outputs.version }}" installer/temly.iss
+          MSYS_NO_PATHCONV=1 "$ISCC" "/DAppVersion=${{ needs.test.outputs.version }}" installer/temly.iss
+      - uses: actions/download-artifact@v7
+        with:
+          path: dist/mac
+          merge-multiple: true
       - name: Publish the release
-        if: steps.ver.outputs.skip == 'false'
         run: |
-          VER=${{ steps.ver.outputs.version }}
+          VER=${{ needs.test.outputs.version }}
           FILE="Temly-Setup-$VER.exe"
           cd dist
           SHA=$(sha256sum "$FILE" | cut -d' ' -f1)
           SIZE=$(stat -c %s "$FILE")
           printf '{"version":"%s","file":"%s","sha256":"%s","size":%s}\n' "$VER" "$FILE" "$SHA" "$SIZE" > latest.json
           cat latest.json
-          gh release create "v$VER" "$FILE" latest.json --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+          gh release create "v$VER" "$FILE" latest.json mac/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Temly $VER" --generate-notes

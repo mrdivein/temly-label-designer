@@ -11,7 +11,7 @@ AppDialog {
     readonly property bool blocked: !!(info.errors && info.errors.length > 0)
     function show(r, m) { info = r; mode = m || "current"; open() }
     readonly property bool isTest: mode.indexOf("test:") === 0
-    title: blocked ? qsTr("Chưa in được") : (isTest ? (info.title ? I18n.tr(info.title) : qsTr("In thử")) : (mode === "driver" ? qsTr("In qua driver Windows") : qsTr("In tem hiện tại")))
+    title: blocked ? qsTr("Chưa in được") : (isTest ? (info.title ? I18n.tr(info.title) : qsTr("In thử")) : (mode === "driver" ? qsTr("In qua driver máy in") : qsTr("In tem hiện tại")))
 
     body: [
         ColumnLayout {
@@ -31,7 +31,7 @@ AppDialog {
             Text { text: qsTr("Khổ giấy"); color: Theme.textMuted; font.family: Theme.fontFamily; font.pixelSize: Theme.fsBase }
             Text { text: (d.info.paper || "") + "  ·  " + (d.info.dpi || "") + " dpi"; color: Theme.text; font.family: Theme.fontFamily; font.pixelSize: Theme.fsBase; font.weight: Font.Medium }
             Text { text: qsTr("Cách in"); color: Theme.textMuted; font.family: Theme.fontFamily; font.pixelSize: Theme.fsBase }
-            Text { visible: d.mode === "driver" || Printing.isVirtualPrinter; text: qsTr("Driver Windows"); Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.text
+            Text { visible: d.mode === "driver" || Printing.isVirtualPrinter; text: qsTr("Driver máy in"); Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.text
                 font.family: Theme.fontFamily; font.pixelSize: Theme.fsBase; font.weight: Font.Medium }
             RoutePicker { showLabel: false; visible: d.mode !== "driver" && !Printing.isVirtualPrinter; Layout.fillWidth: true }
         },

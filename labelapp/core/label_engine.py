@@ -7,6 +7,7 @@ import io
 import math
 import os
 import re
+import sys
 import threading
 
 from PIL import Image, ImageChops, ImageDraw, ImageFont
@@ -22,10 +23,18 @@ from .units import DEFAULT_DPI, mm_to_px
 TEXT_LINE_SPACING_PX = 1
 TAB_SPACES = 4
 
+# macOS ships the same fonts (except Segoe UI, which falls back to Arial) under other file names.
+_MAC_FONTS = ("/System/Library/Fonts/Supplemental", "/Library/Fonts", os.path.expanduser("~/Library/Fonts"))
+_MAC_FILES = {"arial.ttf": "Arial.ttf", "arialbd.ttf": "Arial Bold.ttf", "tahoma.ttf": "Tahoma.ttf", "tahomabd.ttf": "Tahoma Bold.ttf",
+              "verdana.ttf": "Verdana.ttf", "verdanab.ttf": "Verdana Bold.ttf", "arialn.ttf": "Arial Narrow.ttf",
+              "arialnb.ttf": "Arial Narrow Bold.ttf"}
+
 @functools.lru_cache(maxsize=64)
 def find_font(name="Arial", bold=False):
-    windir = os.environ.get("WINDIR", r"C:\Windows")
-    fonts = os.path.join(windir, "Fonts")
+    if sys.platform == "darwin":
+        folders = _MAC_FONTS
+    else:
+        folders = (os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts"),)
     n = (name or "Arial").lower().replace(" ", "")
     mapping = {
         ("arial", False): ["arial.ttf"],
@@ -44,9 +53,11 @@ def find_font(name="Arial", bold=False):
     }
     candidates = mapping.get((n, bold), []) + [("arialbd.ttf" if bold else "arial.ttf")]
     for c in candidates:
-        p = os.path.join(fonts, c)
-        if os.path.exists(p):
-            return p
+        for file in (c, _MAC_FILES.get(c, c)):
+            for folder in folders:
+                p = os.path.join(folder, file)
+                if os.path.exists(p):
+                    return p
     return None
 
 @functools.lru_cache(maxsize=256)

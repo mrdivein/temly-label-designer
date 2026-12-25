@@ -34,6 +34,6 @@ C.ToolButton {
         }
     }
     C.ToolTip.visible: hovered && tip.length > 0
-    C.ToolTip.text: tip
+    C.ToolTip.text: Theme.keys(tip)
     C.ToolTip.delay: 500
 }

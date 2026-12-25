@@ -81,7 +81,7 @@ Toolbar {
     }
     AppButton { text: bar.roomy ? qsTr("Lưu") : ""; iconName: "save"; kind: Doc.dirty ? "primary" : "secondary"; onClicked: bar.save()
         implicitWidth: bar.roomy ? implicitContentWidth + Theme.s3 * 2 + 4 : Theme.controlH
-        C.ToolTip.visible: hovered; C.ToolTip.text: qsTr("Lưu mẫu (Ctrl+S)"); C.ToolTip.delay: 500 }
+        C.ToolTip.visible: hovered; C.ToolTip.text: Theme.keys(qsTr("Lưu mẫu (Ctrl+S)")); C.ToolTip.delay: 500 }
     // everything else about templates lives in one menu (and in the "Mẫu" tab on the left)
     ToolButton2 {
         text: qsTr("Mẫu"); iconName: "template"; showLabel: bar.roomy; dropDown: true
@@ -175,10 +175,12 @@ Toolbar {
             IconButton { iconName: "gear"; width: 28; height: 28; tip: qsTr("Quản lý máy in"); onClicked: printerMenu.popup(0, height + 4)
                 AppMenu {
                     id: printerMenu
-                    AppMenuItem { text: qsTr("Thuộc tính máy in (Windows)…"); enabled: Printing.printer.length > 0; onTriggered: Printing.openPrinterWindow("properties") }
-                    AppMenuItem { text: qsTr("Hàng đợi in (Windows)…"); enabled: Printing.printer.length > 0; onTriggered: Printing.openPrinterWindow("queue") }
-                    AppMenuItem { text: qsTr("Tuỳ chọn in (Windows)…"); enabled: Printing.printer.length > 0; onTriggered: Printing.openPrinterWindow("preferences") }
-                    AppMenuItem { text: qsTr("Mọi máy in trong Windows…"); onTriggered: Printing.openPrinterWindow("list") }
+                    AppMenuItem { visible: App.isMac; height: visible ? implicitHeight : 0; text: qsTr("Hàng đợi in…"); enabled: Printing.printer.length > 0; onTriggered: Printing.openPrinterWindow("queue") }
+                    AppMenuItem { visible: App.isMac; height: visible ? implicitHeight : 0; text: qsTr("Cài đặt máy in của macOS…"); onTriggered: Printing.openPrinterWindow("list") }
+                    AppMenuItem { visible: !App.isMac; height: visible ? implicitHeight : 0; text: qsTr("Thuộc tính máy in (Windows)…"); enabled: Printing.printer.length > 0; onTriggered: Printing.openPrinterWindow("properties") }
+                    AppMenuItem { visible: !App.isMac; height: visible ? implicitHeight : 0; text: qsTr("Hàng đợi in (Windows)…"); enabled: Printing.printer.length > 0; onTriggered: Printing.openPrinterWindow("queue") }
+                    AppMenuItem { visible: !App.isMac; height: visible ? implicitHeight : 0; text: qsTr("Tuỳ chọn in (Windows)…"); enabled: Printing.printer.length > 0; onTriggered: Printing.openPrinterWindow("preferences") }
+                    AppMenuItem { visible: !App.isMac; height: visible ? implicitHeight : 0; text: qsTr("Mọi máy in trong Windows…"); onTriggered: Printing.openPrinterWindow("list") }
                     AppMenuSeparator {}
                     AppMenuItem { text: qsTr("Tìm lại máy in"); onTriggered: Printing.refreshPrinters() }
                 }
@@ -201,7 +203,7 @@ Toolbar {
             text: qsTr("In tem"); iconName: "printer"; kind: "print"; implicitWidth: 112
             enabled: !Printing.busy
             onClicked: bar.printRequested()
-            C.ToolTip.visible: hovered; C.ToolTip.text: qsTr("In tem hiện tại") + " (Ctrl+P)"; C.ToolTip.delay: 600
+            C.ToolTip.visible: hovered; C.ToolTip.text: Theme.keys(qsTr("In tem hiện tại") + " (Ctrl+P)"); C.ToolTip.delay: 600
         }
         AppButton {
             iconName: "chevron"; kind: "print"; implicitWidth: 30; enabled: !Printing.busy
@@ -214,7 +216,7 @@ Toolbar {
                 AppMenuItem { text: qsTr("Hàng đợi quét mã…"); hint: "F8"; enabled: Data.hasData; onTriggered: bar.batchScanRequested() }
                 AppMenuSeparator {}
                 AppMenuItem { text: qsTr("PDF kiểm tra (không in)"); onTriggered: bar.proofRequested() }
-                AppMenuItem { text: qsTr("In PDF vector qua driver Windows…"); onTriggered: bar.driverRequested() }
+                AppMenuItem { text: qsTr("In PDF vector qua driver máy in…"); onTriggered: bar.driverRequested() }
                 AppMenuSeparator {}
                 AppMenu {
                     title: qsTr("In thử")

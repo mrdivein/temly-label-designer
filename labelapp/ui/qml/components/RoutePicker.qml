@@ -11,7 +11,7 @@ RowLayout {
     ComboField {
         objectName: "routeField"
         Layout.fillWidth: true; Layout.preferredWidth: 250
-        model: [qsTr("ZPL, cho máy in tem"), qsTr("Driver Windows, cho máy in khác")]
+        model: [qsTr("ZPL, cho máy in tem"), qsTr("Driver máy in, cho máy in khác")]
         currentIndex: Printing.routeKind === "driver" ? 1 : 0
         onActivated: (i) => Printing.routeKind = ["zpl", "driver"][i]
     }

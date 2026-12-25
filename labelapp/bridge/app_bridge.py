@@ -94,6 +94,7 @@ class AppBridge(QObject):
         return sys.platform.startswith('win')
 
     isWindows = Property(bool, _get_is_windows, constant=True)
+    isMac = Property(bool, lambda self: sys.platform == 'darwin', constant=True)
 
     def _get_window(self):
         return self.workspace.get('qt_window', {}) or {}

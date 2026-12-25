@@ -4,7 +4,7 @@
 
 Tiếng Việt | [English](README.en.md)
 
-Phần mềm thiết kế và in tem nhãn trên Windows, miễn phí. Bạn vẽ mẫu tem một lần, nối với file Excel, JSON hoặc Google Sheet, rồi in mỗi dòng dữ liệu thành một tem.
+Phần mềm thiết kế và in tem nhãn trên Windows và macOS, miễn phí. Bạn vẽ mẫu tem một lần, nối với file Excel, JSON hoặc Google Sheet, rồi in mỗi dòng dữ liệu thành một tem.
 
 [Tải bản cài đặt mới nhất](https://github.com/mrdivein/temly-label-designer/releases/latest) (Windows 10 và 11)
 
@@ -37,11 +37,11 @@ Ký hiệu vận chuyển, niêm phong và bán hàng có sẵn trong mục **Bi
 ## Máy in
 
 - Máy in tem hiểu lệnh ZPL, ví dụ Zebra: bấm **In tem**. Temly gửi thẳng ảnh tem theo đúng DPI của máy.
-- Máy không hiểu ZPL, kể cả máy laser và máy phun: chọn **Cách in: Driver Windows** trong hộp thoại in. Temly nhớ lựa chọn này cho từng máy.
+- Máy không hiểu ZPL, kể cả máy laser và máy phun: chọn **Cách in: Driver máy in** trong hộp thoại in. Temly nhớ lựa chọn này cho từng máy.
 - Không chắc máy của mình có hiểu ZPL không thì in thử một tem trước.
-- Nút bánh răng cạnh tên máy in mở thẳng cửa sổ thuộc tính, hàng đợi và tuỳ chọn in của Windows.
+- Nút bánh răng cạnh tên máy in mở thẳng cửa sổ thuộc tính, hàng đợi và tuỳ chọn in của Windows. Trên Mac, nút này mở hàng đợi in và cài đặt máy in.
 
-## Cài đặt
+## Cài đặt trên Windows
 
 1. Tải `Temly-Setup-<phiên bản>.exe` ở [trang Releases](https://github.com/mrdivein/temly-label-designer/releases/latest).
 2. Chạy file vừa tải. Không cần quyền quản trị.
@@ -49,6 +49,15 @@ Ký hiệu vận chuyển, niêm phong và bán hàng có sẵn trong mục **Bi
 Bộ cài chưa có chữ ký số nên Windows SmartScreen có thể hiện cảnh báo.
 
 Temly tự tải bản mới, rồi cài khi bạn bấm khởi động lại hoặc khi bạn thoát chương trình. Mẫu tem và hồ sơ máy in nằm trong `%APPDATA%\Temly`, cập nhật hay gỡ cài đặt đều không xóa. Nếu bạn đang dùng Label Printer (tên cũ của Temly), cứ cài đè, dữ liệu được chuyển sang.
+
+## Cài đặt trên Mac
+
+1. Tải file `.dmg` ở [trang Releases](https://github.com/mrdivein/temly-label-designer/releases/latest): `mac-arm64` cho máy chip Apple (M1 trở lên), `mac-x86_64` cho máy chip Intel.
+2. Mở file, kéo **Temly** vào **Applications**.
+3. Temly chưa có chữ ký Apple nên lần mở đầu tiên macOS sẽ chặn. Vào **System Settings > Privacy & Security**, kéo xuống và bấm **Open Anyway**. Chỉ cần làm một lần.
+4. Thêm máy in tem trong **System Settings > Printers & Scanners** bằng driver của hãng máy in.
+
+Dữ liệu nằm trong `~/Library/Application Support/Temly`.
 
 ## Google Sheet
 

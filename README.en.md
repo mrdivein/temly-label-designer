@@ -4,7 +4,7 @@
 
 [Tiếng Việt](README.md) | English
 
-A free label designer for Windows. Draw a label once, connect it to an Excel file, a JSON file or a Google Sheet, and print one label per row.
+A free label designer for Windows and macOS. Draw a label once, connect it to an Excel file, a JSON file or a Google Sheet, and print one label per row.
 
 [Download the latest installer](https://github.com/mrdivein/temly-label-designer/releases/latest) (Windows 10 and 11)
 
@@ -37,11 +37,11 @@ Shipping, seal and retail symbols are under **Symbols**:
 ## Printers
 
 - Label printers that understand ZPL, such as Zebra: press **Print**. Temly sends the label image directly, at the printer's own DPI.
-- Printers that do not understand ZPL, including laser and inkjet: choose **Print method: Windows driver** in the print dialog. Temly remembers the choice for each printer.
+- Printers that do not understand ZPL, including laser and inkjet: choose **Print method: Printer driver** in the print dialog. Temly remembers the choice for each printer.
 - Not sure whether yours understands ZPL? Print a single test label first.
-- The gear button next to the printer name opens the Windows properties, queue and preferences windows for that printer.
+- The gear button next to the printer name opens the Windows properties, queue and preferences windows for that printer. On a Mac it opens the print queue and the printer settings.
 
-## Install
+## Install on Windows
 
 1. Download `Temly-Setup-<version>.exe` from [Releases](https://github.com/mrdivein/temly-label-designer/releases/latest).
 2. Run it. Admin rights are not needed.
@@ -49,6 +49,15 @@ Shipping, seal and retail symbols are under **Symbols**:
 The installer is not code-signed, so Windows SmartScreen may show a warning.
 
 Temly downloads new versions by itself and installs them when you press restart or close the app. Templates and printer profiles are kept in `%APPDATA%\Temly`; updating or uninstalling does not delete them. If you use Label Printer, Temly's old name, install over it and your data is carried across.
+
+## Install on a Mac
+
+1. Download the `.dmg` from [Releases](https://github.com/mrdivein/temly-label-designer/releases/latest): `mac-arm64` for Apple chips (M1 and later), `mac-x86_64` for Intel.
+2. Open it and drag **Temly** to **Applications**.
+3. Temly is not signed with Apple, so macOS blocks it the first time. Go to **System Settings > Privacy & Security**, scroll down and press **Open Anyway**. This is needed once.
+4. Add the label printer in **System Settings > Printers & Scanners** with the manufacturer's driver.
+
+Your data is kept in `~/Library/Application Support/Temly`.
 
 ## Google Sheets
 

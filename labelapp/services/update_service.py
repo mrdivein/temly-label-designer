@@ -5,10 +5,12 @@ Each GitHub Release of ``UPDATE_REPO`` carries the installer and a ``latest.json
 ``releases/latest/download/latest.json`` always points at the newest release and is not subject to the
 GitHub API rate limit. The installer is downloaded into %LOCALAPPDATA%, its size and SHA-256 are checked,
 and only then is it offered for install. Installing runs it silently; it closes and restarts the app.
+On macOS the manifest is ``latest-mac-<arm64|x86_64>.json`` and the file a .dmg, whose Temly.app replaces the running one.
 """
 import hashlib
 import json
 import os
+import platform
 import re
 import subprocess
 import sys
@@ -18,7 +20,7 @@ import urllib.request
 from ..version import UPDATE_REPO, __version__
 
 USER_AGENT = "temly-updater/" + __version__
-_FILE_RE = re.compile(r"^[A-Za-z0-9._-]+\.exe$")
+_FILE_RE = re.compile(r"^[A-Za-z0-9._-]+\.(exe|dmg)$")
 
 
 class UpdateError(Exception):
@@ -38,9 +40,13 @@ def is_newer(remote, local=__version__):
     return parse_version(remote) > parse_version(local)
 
 
+def manifest_name():
+    return "latest-mac-%s.json" % platform.machine() if sys.platform == "darwin" else "latest.json"
+
+
 def manifest_url(repo=UPDATE_REPO):
     return os.environ.get("TEMLY_UPDATE_MANIFEST") or \
-        "https://github.com/%s/releases/latest/download/latest.json" % repo
+        "https://github.com/%s/releases/latest/download/%s" % (repo, manifest_name())
 
 
 def installer_url(manifest, repo=UPDATE_REPO):
@@ -49,12 +55,25 @@ def installer_url(manifest, repo=UPDATE_REPO):
 
 
 def updates_supported():
-    """Only the installed Windows build updates itself; a source checkout is updated with git."""
-    return bool(getattr(sys, "frozen", False)) and sys.platform.startswith("win")
+    """Only the installed app updates itself; a source checkout is updated with git. A Mac app that still runs from
+    the disk image, or from a folder this user cannot write to, cannot replace itself."""
+    if not getattr(sys, "frozen", False):
+        return False
+    return sys.platform.startswith("win") or (sys.platform == "darwin" and mac_app_replaceable(mac_app_path()))
+
+
+def mac_app_path():
+    """.../Temly.app of the running program (sys.executable is Temly.app/Contents/MacOS/Temly)."""
+    return os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(sys.executable))))
+
+
+def mac_app_replaceable(app):
+    return (app.endswith(".app") and "/AppTranslocation/" not in app and not app.startswith("/Volumes/")
+            and os.access(os.path.dirname(app), os.W_OK) and os.access(app, os.W_OK))
 
 
 def updates_dir():
-    base = os.environ.get("LOCALAPPDATA") or tempfile.gettempdir()
+    base = os.environ.get("LOCALAPPDATA") or (os.path.expanduser("~/Library/Caches") if sys.platform == "darwin" else tempfile.gettempdir())
     path = os.path.join(base, "Temly", "updates")
     os.makedirs(path, exist_ok=True)
     return path
@@ -156,7 +175,33 @@ def installer_command(path, relaunch=True):
     return cmd
 
 
+# Waits for the app to quit, copies the new one next to it, and only then swaps them: a failed copy leaves the old app.
+_MAC_INSTALL = """
+dmg="$1"; app="$2"; pid="$3"; relaunch="$4"
+for i in $(seq 1 300); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
+vol=$(mktemp -d /tmp/temly-update.XXXXXX)
+if hdiutil attach "$dmg" -nobrowse -readonly -quiet -mountpoint "$vol"; then
+  rm -rf "$app.new" "$app.old"
+  if ditto "$vol/Temly.app" "$app.new" && mv "$app" "$app.old"; then
+    if mv "$app.new" "$app"; then rm -rf "$app.old"; else mv "$app.old" "$app"; fi
+  fi
+  rm -rf "$app.new"
+  hdiutil detach "$vol" -quiet || hdiutil detach "$vol" -force -quiet
+fi
+rmdir "$vol"
+[ "$relaunch" = 1 ] && open "$app"
+"""
+
+
+def mac_install_command(path, app, pid, relaunch=True):
+    return ["/bin/bash", "-c", _MAC_INSTALL, "temly-update", path, app, str(pid), "1" if relaunch else "0"]
+
+
 def launch_installer(path, relaunch=True):
+    if sys.platform == "darwin":
+        subprocess.Popen(mac_install_command(path, mac_app_path(), os.getpid(), relaunch), close_fds=True, start_new_session=True,
+                         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return
     flags = 0
     if sys.platform.startswith("win"):
         flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)

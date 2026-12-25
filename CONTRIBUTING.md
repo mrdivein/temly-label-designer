@@ -22,6 +22,6 @@ Trên Windows có thể chạy `RUN.bat`. *On Windows you can also use `RUN.bat`
 ## Phát hành · Release
 
 1. Tăng `__version__` trong `labelapp/version.py`. *Raise `__version__` in `labelapp/version.py`.*
-2. Merge vào `main`: GitHub Actions chạy kiểm thử, đóng gói bộ cài và phát hành `v<version>` cùng `latest.json`.
-   Ứng dụng đã cài sẽ tự cập nhật. *Merge to `main`: GitHub Actions tests, builds the installer and publishes
+2. Merge vào `main`: GitHub Actions chạy kiểm thử, đóng gói bộ cài Windows và file .dmg cho Mac, phát hành `v<version>` cùng `latest.json`.
+   Ứng dụng đã cài sẽ tự cập nhật. *Merge to `main`: GitHub Actions tests, builds the Windows installer and the Mac .dmg files and publishes
    release `v<version>` with `latest.json`; installed apps update themselves.*

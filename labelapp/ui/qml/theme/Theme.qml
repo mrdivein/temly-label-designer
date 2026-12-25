@@ -35,6 +35,9 @@ QtObject {
     // Windows 11 ships "Segoe UI Variable" (the modern optical-size cut); fall back to Segoe UI, then the system font.
     readonly property string fontFamily: Qt.fontFamilies().indexOf("Segoe UI Variable Text") >= 0 ? "Segoe UI Variable Text"
                                        : Qt.platform.os === "windows" ? "Segoe UI" : Qt.application.font.family
+    readonly property string monoFamily: Qt.platform.os === "osx" ? "Menlo" : "Consolas"
+    // Shortcuts written the way the system writes them: "Ctrl+Shift+S" is ⇧⌘S on a Mac.
+    function keys(text) { return Qt.platform.os === "osx" ? text.replace(/Ctrl\+Shift\+/g, "⇧⌘").replace(/Ctrl\+/g, "⌘") : text }
     readonly property int fsXs: 11
     readonly property int fsSm: 12
     readonly property int fsBase: 13
