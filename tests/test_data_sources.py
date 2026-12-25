@@ -91,9 +91,6 @@ def test_windows_printer_windows(monkeypatch):
     import subprocess
     calls = []
     monkeypatch.setattr(subprocess, "Popen", calls.append)
-    with pytest.raises(RuntimeError):
-        monkeypatch.setattr(printer_service.os, "name", "posix")
-        printer_service.open_printer_window("queue", "Godex EZ530+")
     monkeypatch.setattr(printer_service.os, "name", "nt")
     printer_service.open_printer_window("properties", "Godex EZ530+")
     monkeypatch.undo()

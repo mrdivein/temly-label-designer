@@ -125,7 +125,7 @@ def scan(cfg):
         elif t == "image":
             p = str(e.get("path", "") or "")
             if p and not p.lower().startswith("symbol:") and not PLACEHOLDER_RE.search(p):
-                add(i, "image", "Ảnh / logo từ máy", "Đường dẫn trên máy (lộ tên người dùng Windows)", p,
+                add(i, "image", "Ảnh / logo từ máy", "Đường dẫn trên máy (lộ tên người dùng máy tính)", p,
                     ("logo_box", "remove", "keep"), "logo_box", severity=3)
 
     changed = {k: cfg.get(k) for k, d in PRINTER_DEFAULTS.items() if k in cfg and _num(cfg.get(k)) != d}

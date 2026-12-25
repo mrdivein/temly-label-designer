@@ -4,55 +4,55 @@
 
 Tiếng Việt | [English](README.en.md)
 
-Phần mềm thiết kế và in tem nhãn trên Windows, miễn phí. Bạn vẽ mẫu tem một lần, nối với file Excel, JSON hoặc Google Sheet, rồi in mỗi dòng dữ liệu thành một tem.
+Phần mềm miễn phí để thiết kế và in tem nhãn từ Excel, JSON hoặc Google Sheet. Chạy trên Windows và macOS.
 
-[Tải bản cài đặt mới nhất](https://github.com/mrdivein/temly-label-designer/releases/latest) (Windows 10 và 11)
+[Tải Temly](https://github.com/mrdivein/temly-label-designer/releases/latest)
 
-![Mẫu hang tag 56 × 83 mm đang mở trong Temly, dữ liệu lấy từ file Excel](docs/screenshot.png)
+![Mẫu hang tag 56 × 83 mm đang mở trong Temly](docs/screenshot.png)
 
-## Làm được gì
+## Tính năng
 
-**Vẽ tem.** Kéo thả chữ, mã vạch, mã QR, logo, khung và đường kẻ. Mọi kích thước tính bằng mm. Mã vạch có Code 128, GS1-128, EAN-13, EAN-8, UPC-A, Code 39 và ITF.
+- Kéo thả chữ, mã vạch, mã QR, logo, khung, đường kẻ. Đơn vị mm.
+- Mã vạch: Code 128, GS1-128, EAN-13, EAN-8, UPC-A, Code 39, ITF.
+- Chèn dữ liệu bằng `{{TênCột}}`, ví dụ `{{Price}}`. In một dòng, vài dòng hoặc cả bảng.
+- Quét mã vạch để tìm dòng và in.
+- Số thứ tự, ngày in, hạn dùng tự động. Số lô, ca làm nhập lúc in.
+- Tem gập hai mặt.
+- Bù lệch riêng cho từng máy in.
+- 48 mẫu có sẵn.
 
-**Lấy dữ liệu từ Excel, Google Sheet, JSON.** Gõ `{{TênCột}}` vào chỗ cần điền, ví dụ `{{Price}}`. In dòng đang xem, vài dòng đã chọn hoặc cả bảng. Có máy quét thì quét mã vạch để tìm đúng dòng rồi in. Các nguồn đã mở được lưu lại; đổi tên hoặc xoá chúng trong **Dữ liệu > Quản lý bộ dữ liệu**.
+![Tem thùng 100 × 50, tem sản phẩm 60 × 40, hang tag 56 × 83 và hang tag gập 50 × 68 mm, điền dữ liệu giả](docs/examples.png)
 
-**Số thứ tự, ngày in, hạn dùng.** Temly tự điền khi in. Số lô hay ca làm thì đặt thành câu hỏi để nhập lúc bấm in.
-
-**Tem gập hai mặt.** Phần dưới đường gập được in xoay 180°, gập lại thành hang tag đọc được cả hai mặt.
-
-**Canh máy in.** In lưới hiệu chỉnh, đo bằng thước rồi nhập số đo để bù phần lệch. Mỗi máy in lưu một hồ sơ riêng.
-
-Có sẵn 48 mẫu để sửa lại: tem sản phẩm, tem giá, tem vận chuyển, tem kho, tem kính mắt, thực phẩm, mỹ phẩm và vài nhóm khác.
-
-## Mẫu đi kèm
-
-Bốn mẫu điền bằng dữ liệu giả trong [Example_Label_Data.xlsx](Example_Label_Data.xlsx):
-
-![Tem thùng 100 × 50, tem sản phẩm 60 × 40, hang tag 56 × 83 và hang tag gập 50 × 68 mm](docs/examples.png)
-
-Ký hiệu vận chuyển, niêm phong và bán hàng có sẵn trong mục **Biểu tượng**:
-
-![Các ký hiệu có sẵn: dễ vỡ, hướng lên, tránh ẩm, QC đạt và các ký hiệu khác](docs/symbols.png)
+![Ký hiệu có sẵn: dễ vỡ, hướng lên, tránh ẩm, QC đạt và các ký hiệu khác](docs/symbols.png)
 
 ## Máy in
 
-- Máy in tem hiểu lệnh ZPL, ví dụ Zebra: bấm **In tem**. Temly gửi thẳng ảnh tem theo đúng DPI của máy.
-- Máy không hiểu ZPL, kể cả máy laser và máy phun: chọn **Cách in: Driver Windows** trong hộp thoại in. Temly nhớ lựa chọn này cho từng máy.
-- Không chắc máy của mình có hiểu ZPL không thì in thử một tem trước.
-- Nút bánh răng cạnh tên máy in mở thẳng cửa sổ thuộc tính, hàng đợi và tuỳ chọn in của Windows.
+| Loại máy | Cách in |
+|---|---|
+| Máy in tem dùng ZPL (Zebra...) | ZPL |
+| Máy laser, máy phun, máy in tem không dùng ZPL | Driver máy in |
 
-## Cài đặt
+Chọn cách in trong hộp thoại in. Chưa rõ máy có dùng ZPL không thì in thử một tem.
 
-1. Tải `Temly-Setup-<phiên bản>.exe` ở [trang Releases](https://github.com/mrdivein/temly-label-designer/releases/latest).
-2. Chạy file vừa tải. Không cần quyền quản trị.
+## Cài trên Windows
 
-Bộ cài chưa có chữ ký số nên Windows SmartScreen có thể hiện cảnh báo.
+Tải và chạy `Temly-Setup-<phiên bản>.exe` từ [Releases](https://github.com/mrdivein/temly-label-designer/releases/latest). Bộ cài chưa có chữ ký số nên SmartScreen có thể cảnh báo.
 
-Temly tự tải bản mới, rồi cài khi bạn bấm khởi động lại hoặc khi bạn thoát chương trình. Mẫu tem và hồ sơ máy in nằm trong `%APPDATA%\Temly`, cập nhật hay gỡ cài đặt đều không xóa. Nếu bạn đang dùng Label Printer (tên cũ của Temly), cứ cài đè, dữ liệu được chuyển sang.
+Đang dùng Label Printer (tên cũ) thì cài đè, dữ liệu được giữ lại.
 
-## Google Sheet
+## Cài trên Mac
 
-Temly đọc Google Sheet qua link, nên sheet phải được chia sẻ ở chế độ "Bất kỳ ai có đường liên kết". Dữ liệu không muốn để lộ qua link thì tải về thành file Excel rồi mở.
+Cần macOS 14.4 trở lên.
+
+1. Tải file `.dmg` từ [Releases](https://github.com/mrdivein/temly-label-designer/releases/latest): `arm64` cho chip Apple, `x86_64` cho chip Intel.
+2. Kéo **Temly** vào **Applications**.
+3. Lần đầu mở, macOS sẽ chặn vì app chưa có chữ ký Apple. Vào **System Settings > Privacy & Security**, bấm **Open Anyway**.
+4. Cài driver của hãng và thêm máy in trong **Printers & Scanners**.
+
+## Dữ liệu
+
+- Mẫu tem và cài đặt nằm ở `%APPDATA%\Temly` (Windows) hoặc `~/Library/Application Support/Temly` (Mac). Cập nhật hay gỡ app không xóa.
+- Google Sheet phải bật chia sẻ "Bất kỳ ai có đường liên kết". Dữ liệu cần giữ kín thì dùng file Excel.
 
 ## Chạy từ mã nguồn
 
@@ -63,4 +63,4 @@ pip install -r requirements.txt
 python -m labelapp
 ```
 
-Cách chạy test và phát hành nằm trong [CONTRIBUTING.md](CONTRIBUTING.md). Gặp lỗi hoặc thiếu gì thì mở [issue](https://github.com/mrdivein/temly-label-designer/issues).
+Test và phát hành: [CONTRIBUTING.md](CONTRIBUTING.md). Báo lỗi: [Issues](https://github.com/mrdivein/temly-label-designer/issues).

@@ -4,55 +4,55 @@
 
 [Tiếng Việt](README.md) | English
 
-A free label designer for Windows. Draw a label once, connect it to an Excel file, a JSON file or a Google Sheet, and print one label per row.
+A free app for designing and printing labels from Excel, JSON or Google Sheets. Runs on Windows and macOS.
 
-[Download the latest installer](https://github.com/mrdivein/temly-label-designer/releases/latest) (Windows 10 and 11)
+[Download Temly](https://github.com/mrdivein/temly-label-designer/releases/latest)
 
-![A 56 × 83 mm hang tag open in Temly, filled from an Excel file](docs/screenshot-en.png)
+![A 56 × 83 mm hang tag open in Temly](docs/screenshot-en.png)
 
-## What it does
+## Features
 
-**Label design.** Drag text, barcodes, QR codes, logos, boxes and lines onto the label. All sizes are in millimetres. Barcode types: Code 128, GS1-128, EAN-13, EAN-8, UPC-A, Code 39 and ITF.
+- Drag and drop text, barcodes, QR codes, logos, boxes and lines. Sizes in mm.
+- Barcodes: Code 128, GS1-128, EAN-13, EAN-8, UPC-A, Code 39, ITF.
+- Insert data with `{{ColumnName}}`, for example `{{Price}}`. Print one row, several or all.
+- Scan a barcode to find its row and print it.
+- Automatic serial numbers, print dates and expiry dates. Batch or shift entered at print time.
+- Fold-over tags.
+- Offset correction per printer.
+- 48 templates.
 
-**Data from Excel, Google Sheets or JSON.** Type `{{ColumnName}}` where a value should go, for example `{{Price}}`. Print the current row, a few selected rows or the whole sheet. With a scanner, scan a barcode to find its row and print it. Temly keeps the sources you have opened; rename or remove them in **Data > Manage data sources**.
-
-**Serial numbers, print dates, expiry dates.** Temly fills these in as it prints. For a batch number or a shift, set up a question that is asked when you press Print.
-
-**Fold-over tags.** Everything below the fold line prints rotated 180°, so the folded tag reads correctly on both sides.
-
-**Printer calibration.** Print the calibration grid, measure it with a ruler and enter the numbers to correct the error. Each printer keeps its own profile.
-
-There are 48 templates to start from: product, price, shipping, warehouse, eyewear, food, cosmetics and a few other groups.
-
-## Bundled templates
-
-Four templates, filled with the made-up data in [Example_Label_Data.xlsx](Example_Label_Data.xlsx):
-
-![Carton label 100 × 50, product label 60 × 40, hang tag 56 × 83 and fold-over tag 50 × 68 mm](docs/examples.png)
-
-Shipping, seal and retail symbols are under **Symbols**:
+![Carton label 100 × 50, product label 60 × 40, hang tag 56 × 83 and fold-over tag 50 × 68 mm, with made-up data](docs/examples.png)
 
 ![Built-in symbols: fragile, this way up, keep dry, QC passed and others](docs/symbols.png)
 
 ## Printers
 
-- Label printers that understand ZPL, such as Zebra: press **Print**. Temly sends the label image directly, at the printer's own DPI.
-- Printers that do not understand ZPL, including laser and inkjet: choose **Print method: Windows driver** in the print dialog. Temly remembers the choice for each printer.
-- Not sure whether yours understands ZPL? Print a single test label first.
-- The gear button next to the printer name opens the Windows properties, queue and preferences windows for that printer.
+| Printer | Print method |
+|---|---|
+| Label printers that use ZPL (Zebra...) | ZPL |
+| Laser, inkjet, label printers without ZPL | Printer driver |
 
-## Install
+Choose the method in the print dialog. If you are not sure about ZPL, print one test label.
 
-1. Download `Temly-Setup-<version>.exe` from [Releases](https://github.com/mrdivein/temly-label-designer/releases/latest).
-2. Run it. Admin rights are not needed.
+## Install on Windows
 
-The installer is not code-signed, so Windows SmartScreen may show a warning.
+Download and run `Temly-Setup-<version>.exe` from [Releases](https://github.com/mrdivein/temly-label-designer/releases/latest). The installer is not signed, so SmartScreen may show a warning.
 
-Temly downloads new versions by itself and installs them when you press restart or close the app. Templates and printer profiles are kept in `%APPDATA%\Temly`; updating or uninstalling does not delete them. If you use Label Printer, Temly's old name, install over it and your data is carried across.
+Using Label Printer (the old name)? Install over it; your data is kept.
 
-## Google Sheets
+## Install on a Mac
 
-Temly reads a sheet through its link, so the sheet must be shared with "Anyone with the link". If the data should not be reachable that way, download it as an Excel file and open that.
+Needs macOS 14.4 or later.
+
+1. Download the `.dmg` from [Releases](https://github.com/mrdivein/temly-label-designer/releases/latest): `arm64` for Apple chips, `x86_64` for Intel.
+2. Drag **Temly** to **Applications**.
+3. macOS blocks the first launch because the app is not signed with Apple. Go to **System Settings > Privacy & Security** and press **Open Anyway**.
+4. Install the manufacturer's driver and add the printer in **Printers & Scanners**.
+
+## Data
+
+- Templates and settings are in `%APPDATA%\Temly` (Windows) or `~/Library/Application Support/Temly` (Mac). Updating or removing the app does not delete them.
+- A Google Sheet must be shared with "Anyone with the link". Keep private data in an Excel file.
 
 ## Run from source
 
@@ -63,4 +63,4 @@ pip install -r requirements.txt
 python -m labelapp
 ```
 
-Tests and the release process are described in [CONTRIBUTING.md](CONTRIBUTING.md). Found a bug or missing something? Open an [issue](https://github.com/mrdivein/temly-label-designer/issues).
+Tests and releases: [CONTRIBUTING.md](CONTRIBUTING.md). Bugs: [Issues](https://github.com/mrdivein/temly-label-designer/issues).

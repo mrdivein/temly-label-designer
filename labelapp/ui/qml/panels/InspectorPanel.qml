@@ -164,8 +164,8 @@ Panel {
                 Flow {
                     visible: Doc.canGroup || Doc.canUngroup
                     Layout.fillWidth: true; spacing: Theme.s1
-                    AppButton { visible: Doc.canGroup; text: qsTr("Nhóm (Ctrl+G)"); compact: true; onClicked: Doc.groupSelected() }
-                    AppButton { visible: Doc.canUngroup; text: qsTr("Bỏ nhóm (Ctrl+Shift+G)"); compact: true; onClicked: Doc.ungroupSelected() }
+                    AppButton { visible: Doc.canGroup; text: Theme.keys(qsTr("Nhóm (Ctrl+G)")); compact: true; onClicked: Doc.groupSelected() }
+                    AppButton { visible: Doc.canUngroup; text: Theme.keys(qsTr("Bỏ nhóm (Ctrl+Shift+G)")); compact: true; onClicked: Doc.ungroupSelected() }
                 }
                 Flow {
                     visible: Doc.selectionCount > 1 && !Doc.selectionIsGroup

@@ -213,7 +213,7 @@ AppDialog {
                             delegate: Rectangle {
                                 required property var modelData
                                 height: 22; width: ft.implicitWidth + 12; radius: 4; color: Theme.surfaceAlt; border.width: 1; border.color: Theme.border
-                                Text { id: ft; anchors.centerIn: parent; text: "{{" + parent.modelData + "}}"; font.family: "Consolas"; font.pixelSize: Theme.fsXs; color: Theme.text }
+                                Text { id: ft; anchors.centerIn: parent; text: "{{" + parent.modelData + "}}"; font.family: Theme.monoFamily; font.pixelSize: Theme.fsXs; color: Theme.text }
                             }
                         }
                     }

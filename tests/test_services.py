@@ -152,7 +152,7 @@ def test_print_service_physical_route_sends_exact_zpl(monkeypatch, templates, sa
 
 def test_print_service_virtual_printer_uses_vector_pdf(monkeypatch, templates, tmp_path):
     driver, raw = [], []
-    monkeypatch.setattr(ps, "print_pdf_via_windows_driver", lambda path, printer: driver.append((path, printer)))
+    monkeypatch.setattr(ps, "print_pdf_via_driver", lambda path, printer: driver.append((path, printer)))
     monkeypatch.setattr(ps, "raw_print", lambda *a: raw.append(a))
     svc = ps.PrintService(session_dir=str(tmp_path))
     res = svc.print_cfg(normalize_cfg(templates["Hang_Tag_50x68.json"]), "Microsoft Print to PDF")

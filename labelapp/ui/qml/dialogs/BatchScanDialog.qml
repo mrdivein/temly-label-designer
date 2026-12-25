@@ -37,7 +37,7 @@ AppDialog {
                         id: scanField
                         Layout.fillWidth: true
                         placeholderText: qsTr("Quét hoặc dán UPC / EAN (được nhiều mã)…")
-                        font.family: "Consolas"; font.pixelSize: Theme.fsMd
+                        font.family: Theme.monoFamily; font.pixelSize: Theme.fsMd
                         onAccepted: d.submit()
                         onTextEdited: {
                             scanTimer.stop()
@@ -107,7 +107,7 @@ AppDialog {
                         anchors.fill: parent; anchors.leftMargin: Theme.s5; anchors.rightMargin: Theme.s5; spacing: Theme.s2
                         CheckField { Layout.preferredWidth: 44; text: ""; enabled: ready; checked: isChecked; onToggled: Scan.toggle(index) }
                         Text { text: code; Layout.preferredWidth: 140; elide: Text.ElideRight; textFormat: Text.PlainText
-                            font.family: "Consolas"; font.pixelSize: Theme.fsBase; color: Theme.text }
+                            font.family: Theme.monoFamily; font.pixelSize: Theme.fsBase; color: Theme.text }
                         Text { text: brand; Layout.fillWidth: true; Layout.preferredWidth: 100; elide: Text.ElideRight; textFormat: Text.PlainText
                             font.family: Theme.fontFamily; font.pixelSize: Theme.fsBase; color: Theme.text }
                         Text { text: model; Layout.fillWidth: true; Layout.preferredWidth: 120; elide: Text.ElideRight; textFormat: Text.PlainText

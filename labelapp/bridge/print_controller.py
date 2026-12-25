@@ -166,7 +166,7 @@ class PrintController(QObject):
                     self._printer = pref
                     self.printerChanged.emit()
             self.printersChanged.emit()
-            self.message.emit(f"Tìm thấy {len(printers)} máy in" if printers else "Windows không tìm thấy máy in nào.")
+            self.message.emit(f"Tìm thấy {len(printers)} máy in" if printers else "Không tìm thấy máy in nào.")
 
         def failed(msg):
             self._printers_loading = False
@@ -186,20 +186,20 @@ class PrintController(QObject):
         if info.get("paper_width_mm"): lines.append(f"Driver paper width: {info['paper_width_mm']} mm")
         if info.get("paper_length_mm"): lines.append(f"Driver paper length: {info['paper_length_mm']} mm")
         if info.get("orientation"): lines.append(f"Driver orientation: {info['orientation']}")
-        lines += ["", "Windows cannot report the actual physical skew of the loaded paper."]
+        lines += ["", "The driver cannot report the actual physical skew of the loaded paper."]
         return "\n".join(lines)
 
     @Slot(str)
     def openPrinterWindow(self, what):
-        """Windows' own window for the selected printer ("properties" | "queue" | "preferences") or the printer "list"."""
+        """The system's own window for the selected printer ("properties" | "queue" | "preferences") or the printer "list"."""
         try:
             open_printer_window(what, '' if what == 'list' else self._validated_printer())
         except Exception as e:
-            self.error.emit('Windows printer window', str(e))
+            self.error.emit('Printer window', str(e))
 
     def _validated_printer(self):
         if not self._printer:
-            raise RuntimeError("No Windows printer is selected. Select a physical or virtual printer first.")
+            raise RuntimeError("No printer is selected. Select a physical or virtual printer first.")
         return self._printer
 
     # ------------------------------------------------------------------ print-time inputs (batch number, ...)
@@ -278,7 +278,7 @@ class PrintController(QObject):
             finally:
                 self.service.end_job()
             self.service.record_history(cfg, printer, row, "Print via Driver/Virtual", self.document.templateName)
-            self.message.emit(f"Đã gửi PDF vector qua driver Windows tới {printer}")
+            self.message.emit(f"Đã gửi PDF vector qua driver máy in tới {printer}")
         except Exception as e:
             self.error.emit('Driver / virtual print error', str(e))
 

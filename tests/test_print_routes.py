@@ -17,7 +17,7 @@ def driver_log(monkeypatch):
     def fake(path, printer):
         with fitz.open(path) as d:
             sent.append((printer, len(d)))
-    monkeypatch.setattr(ps, "print_pdf_via_windows_driver", fake)
+    monkeypatch.setattr(ps, "print_pdf_via_driver", fake)
     return sent
 
 
@@ -80,7 +80,7 @@ def test_cancelled_driver_batch_prints_and_logs_nothing(app, driver_log, qapp): 
 def test_failed_driver_batch_reports_and_marks_nothing_printed(app, monkeypatch, qapp):  # noqa: F811
     def boom(path, printer):
         raise RuntimeError("no PDF handler")
-    monkeypatch.setattr(ps, "print_pdf_via_windows_driver", boom)
+    monkeypatch.setattr(ps, "print_pdf_via_driver", boom)
     p, finished, printed = _queue(app, "Laser")
     errors = []
     p.error.connect(lambda t, m: errors.append(m))

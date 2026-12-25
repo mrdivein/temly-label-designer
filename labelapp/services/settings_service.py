@@ -6,6 +6,7 @@ import datetime
 import json
 import os
 import re
+import sys
 
 from .datasource_service import extract_google_sheet_id
 from ..paths import app_root
@@ -50,7 +51,8 @@ def _migrate_previous_data_dir(base, path):
 
 def app_data_dir():
     """Persistent user data that survives replacing/updating the application folder."""
-    base = os.environ.get("APPDATA") or os.path.join(os.path.expanduser("~"), ".temly")
+    home = os.path.expanduser("~")
+    base = os.environ.get("APPDATA") or os.path.join(home, *(("Library", "Application Support") if sys.platform == "darwin" else (".temly",)))
     path = os.path.join(base, DATA_DIR_NAME)
     if not os.path.isdir(path):
         _migrate_previous_data_dir(base, path)

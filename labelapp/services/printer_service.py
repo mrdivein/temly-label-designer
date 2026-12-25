@@ -1,8 +1,10 @@
-"""Printer discovery and job submission (Windows spooler via pywin32). ZPL raw-job construction.
+"""Printer discovery and job submission (Windows spooler via pywin32, CUPS elsewhere). ZPL raw-job construction.
 
 Moved verbatim from the original app.py. win32 modules are imported lazily so the module imports everywhere.
 """
 import os
+
+from . import cups
 
 def image_to_zpl_gfa(img):
     # 1-bit image packs MSB-first with rows padded to whole bytes; PIL's 1 = white, ZPL's 1 = black.
@@ -34,6 +36,8 @@ def build_raw_gzpl(cfg, img):
     ).encode("ascii")
 
 def enum_printers():
+    if os.name != "nt":
+        return cups.printers()
     try:
         import win32print
         flags = win32print.PRINTER_ENUM_LOCAL | win32print.PRINTER_ENUM_CONNECTIONS
@@ -49,6 +53,9 @@ def preferred_printer(printers):
     return printers[0] if printers else ""
 
 def raw_print(printer_name, raw_bytes):
+    if os.name != "nt":
+        cups.print_raw(printer_name, raw_bytes)
+        return
     import win32print
     h = win32print.OpenPrinter(printer_name)
     try:
@@ -64,6 +71,8 @@ def raw_print(printer_name, raw_bytes):
 
 
 def printer_info(printer_name):
+    if os.name != "nt":
+        return cups.info(printer_name)
     import win32print
     h = win32print.OpenPrinter(printer_name)
     try:
@@ -96,14 +105,14 @@ def printer_info(printer_name):
 
 def status_text(status):
     if status == 0:
-        return "Ready / no Windows error reported"
+        return "Ready / no error reported"
     pairs = [
         (0x1,"Paused"), (0x2,"Error"), (0x8,"Paper jam"), (0x10,"Paper out"),
         (0x40,"Paper problem"), (0x80,"Offline"), (0x200,"Busy"),
         (0x400,"Printing"), (0x400000,"User intervention")
     ]
     names = [n for b,n in pairs if status & b]
-    return ", ".join(names) if names else f"Windows status code: {status}"
+    return ", ".join(names) if names else f"Status code: {status}"
 
 
 # Windows' own printer dialogs, by the switch printui.dll knows them as.
@@ -111,9 +120,10 @@ _PRINTER_WINDOWS = {"properties": "/p", "queue": "/o", "preferences": "/e"}
 
 
 def open_printer_window(what, printer_name=""):
-    """Open a Windows printer window: "properties", "queue" or "preferences" of a printer, or "list" (Settings)."""
+    """Open a system printer window: "properties", "queue" or "preferences" of a printer, or "list" (Settings)."""
     if os.name != "nt":
-        raise RuntimeError("Only available on Windows.")
+        cups.open_window(what, printer_name)
+        return
     if what == "list":
         os.startfile("ms-settings:printers")
         return
@@ -128,6 +138,14 @@ def is_virtual_printer_name(name):
         "adobe pdf", "foxit pdf", "nitro pdf", "cute pdf"
     )
     return any(t in low for t in tokens)
+
+
+def print_pdf_via_driver(pdf_path, printer_name):
+    """Print a vector PDF through the driver installed for the printer."""
+    if os.name != "nt":
+        cups.print_pdf(pdf_path, printer_name)
+    else:
+        print_pdf_via_windows_driver(pdf_path, printer_name)
 
 
 def print_pdf_via_windows_driver(pdf_path, printer_name):
