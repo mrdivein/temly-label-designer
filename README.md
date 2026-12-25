@@ -1,154 +1,65 @@
-<div align="center">
-
-<img src="docs/logo.svg" width="112" alt="Temly logo">
+<img src="docs/logo.svg" width="72" alt="Logo Temly">
 
 # Temly
 
-**Phần mềm thiết kế và in tem nhãn, mã vạch, mã QR, hang tag miễn phí cho Windows.**<br>
-**Free label, barcode and hang tag designer for thermal and office printers on Windows.**
+Tiếng Việt | [English](README.en.md)
 
-[![Release](https://img.shields.io/github/v/release/mrdivein/temly-label-designer?style=flat-square&color=4f5bf0&label=release)](https://github.com/mrdivein/temly-label-designer/releases/latest)
-[![Build](https://img.shields.io/github/actions/workflow/status/mrdivein/temly-label-designer/release.yml?style=flat-square&label=build)](https://github.com/mrdivein/temly-label-designer/actions/workflows/release.yml)
-![Windows](https://img.shields.io/badge/Windows-10%20%7C%2011-0078d4?style=flat-square&logo=windows&logoColor=white)
-![Python](https://img.shields.io/badge/Python-3.12-3776ab?style=flat-square&logo=python&logoColor=white)
-![Qt](https://img.shields.io/badge/Qt%20Quick-PySide6-41cd52?style=flat-square&logo=qt&logoColor=white)
+Phần mềm thiết kế và in tem nhãn trên Windows, miễn phí. Bạn vẽ mẫu tem một lần, nối với file Excel hoặc Google Sheet, rồi in mỗi dòng dữ liệu thành một tem.
 
-[**⬇ Tải bản cài đặt · Download**](https://github.com/mrdivein/temly-label-designer/releases/latest) &nbsp;·&nbsp;
-[Tính năng · Features](#tính-năng--features) &nbsp;·&nbsp;
-[Máy in · Printers](#máy-in-hỗ-trợ--supported-printers) &nbsp;·&nbsp;
-[Mã nguồn · Source](#chạy-từ-mã-nguồn--run-from-source)
+[Tải bản cài đặt mới nhất](https://github.com/mrdivein/temly-label-designer/releases/latest) (Windows 10 và 11)
 
-<br>
+![Mẫu hang tag 56 × 83 mm đang mở trong Temly, dữ liệu lấy từ file Excel](docs/screenshot.png)
 
-<img src="docs/screenshot.png" width="900" alt="Temly label designer: barcode, QR code and hang tag on a thermal label">
+## Làm được gì
 
-</div>
+**Vẽ tem.** Kéo thả chữ, mã vạch, mã QR, logo, khung và đường kẻ. Mọi kích thước tính bằng mm. Mã vạch có Code 128, GS1-128, EAN-13, EAN-8, UPC-A, Code 39 và ITF.
 
----
+**Lấy dữ liệu từ bảng tính.** Gõ `{{TênCột}}` vào chỗ cần điền, ví dụ `{{Price}}`. In dòng đang xem, vài dòng đã chọn hoặc cả bảng. Có máy quét thì quét mã vạch để tìm đúng dòng rồi in.
 
-**Temly** là phần mềm thiết kế tem nhãn: kéo thả chữ, **mã vạch** (Code 128, EAN-13, UPC), **mã QR** và logo lên tem,
-nối dữ liệu từ **Excel** hoặc **Google Sheets**, rồi in hàng loạt trên máy in tem nhiệt (Xprinter, Zebra, Godex, TSC…)
-hoặc máy in văn phòng. Dùng cho tem sản phẩm, tem giá, tem thùng carton, tem vận chuyển, hang tag quần áo, tem trang sức,
-tem kính mắt, tem mỹ phẩm và thực phẩm.
+**Số thứ tự, ngày in, hạn dùng.** Temly tự điền khi in. Số lô hay ca làm thì đặt thành câu hỏi để nhập lúc bấm in.
 
-*Temly is a free label design and printing app for Windows: drag-and-drop barcodes, QR codes, text and logos, bind
-them to Excel or Google Sheets, and batch-print on thermal label printers or any Windows printer — a lightweight
-alternative to commercial barcode label software. Formerly “Label Printer”.*
+**Tem gập hai mặt.** Phần dưới đường gập được in xoay 180°, gập lại thành hang tag đọc được cả hai mặt.
 
-## Tính năng · Features
+**Canh máy in.** In lưới hiệu chỉnh, đo bằng thước rồi nhập số đo để bù phần lệch. Mỗi máy in lưu một hồ sơ riêng.
 
-<table>
-<tr>
-<td width="50%" valign="top">
+Có sẵn 48 mẫu để sửa lại: tem sản phẩm, tem giá, tem vận chuyển, tem kho, tem kính mắt, thực phẩm, mỹ phẩm và vài nhóm khác.
 
-### 🎨 Thiết kế tự do · Free-form design
-Kéo thả chữ, mã vạch (Code 128, EAN-13, UPC…), mã QR, ảnh/logo, đường kẻ, khung và biểu tượng lên tem.
-Kích thước tính bằng mm, có thước, lưới, căn chỉnh, xoay, nhóm phần tử và hoàn tác.
+## Mẫu đi kèm
 
-*Drag text, barcodes, QR codes, images, lines, boxes and symbols onto the label. Sizes in millimetres,
-with rulers, grid, alignment, rotation, grouping and undo.*
+Bốn mẫu điền bằng dữ liệu giả trong [Example_Label_Data.xlsx](Example_Label_Data.xlsx):
 
-</td>
-<td width="50%" valign="top">
+![Tem thùng 100 × 50, tem sản phẩm 60 × 40, hang tag 56 × 83 và hang tag gập 50 × 68 mm](docs/examples.png)
 
-### 📊 Gắn dữ liệu · Data binding
-Nối mẫu tem với cột của **Excel** hoặc **Google Sheet** bằng `{{TênCột}}`.
-Quét mã vạch để tìm dòng, in một tem hay cả danh sách.
+Ký hiệu vận chuyển, niêm phong và bán hàng có sẵn trong mục **Biểu tượng**:
 
-*Bind a template to Excel or Google Sheet columns with `{{Column}}`. Scan a barcode to find a row,
-print one label or a whole list.*
+![Các ký hiệu có sẵn: dễ vỡ, hướng lên, tránh ẩm, QC đạt và các ký hiệu khác](docs/symbols.png)
 
-</td>
-</tr>
-<tr>
-<td valign="top">
+## Máy in
 
-### 🏷️ Tem gập hai mặt · Fold-over tags
-Phần dưới đường gập được in lật 180° để gập thành hang tag hai mặt. Vùng in giúp canh nội dung.
+- Máy in tem hiểu lệnh ZPL, ví dụ Zebra: bấm **In tem**. Temly gửi thẳng ảnh tem theo đúng DPI của máy.
+- Máy không hiểu ZPL, kể cả máy laser và máy phun: dùng **In → In PDF vector qua driver Windows…**. Cách này in từng tem một. Muốn in cả danh sách thì xuất PDF từ hàng đợi in rồi in file đó.
+- Không chắc máy của mình có hiểu ZPL không thì in thử một tem trước.
 
-*Everything below the fold line prints rotated 180° so the tag folds into a two-sided hang tag.*
+## Cài đặt
 
-</td>
-<td valign="top">
+1. Tải `Temly-Setup-<phiên bản>.exe` ở [trang Releases](https://github.com/mrdivein/temly-label-designer/releases/latest).
+2. Chạy file vừa tải. Không cần quyền quản trị.
 
-### 🖨️ In chính xác · Accurate printing
-In RAW ZPL cho máy in tem hoặc qua driver Windows; xuất PDF. In thử, bù tỉ lệ / độ lệch và hồ sơ máy in.
+Bộ cài chưa có chữ ký số nên Windows SmartScreen có thể hiện cảnh báo.
 
-*RAW ZPL to label printers or the Windows driver; PDF export. Test prints, scale/offset
-compensation and saved printer profiles.*
+Temly tự tải bản mới, rồi cài khi bạn bấm khởi động lại hoặc khi bạn thoát chương trình. Mẫu tem và hồ sơ máy in nằm trong `%APPDATA%\Temly`, cập nhật hay gỡ cài đặt đều không xóa. Nếu bạn đang dùng Label Printer (tên cũ của Temly), cứ cài đè, dữ liệu được chuyển sang.
 
-</td>
-</tr>
-<tr>
-<td valign="top">
+## Google Sheet
 
-### 🔄 Tự cập nhật · Auto-update
-Kiểm tra bản mới khi mở và mỗi 4 giờ, tải nền (kiểm tra dung lượng và SHA-256) rồi báo khởi động lại.
+Temly đọc Google Sheet qua link, nên sheet phải được chia sẻ ở chế độ "Bất kỳ ai có đường liên kết". Dữ liệu không muốn để lộ qua link thì tải về thành file Excel rồi mở.
 
-*Checks for a new version at start and every 4 hours, downloads it in the background (size and SHA-256
-checked) and offers a restart.*
+## Chạy từ mã nguồn
 
-</td>
-<td valign="top">
-
-### 💾 Giữ dữ liệu của bạn · Your data stays
-Mẫu tem, hồ sơ máy in và phiên làm việc nằm trong `%APPDATA%\Temly`, không bị đụng tới khi cập nhật hay gỡ.
-
-*Templates, printer profiles and workspace live in `%APPDATA%\Temly` and survive updates
-and uninstall. Templates are plain JSON.*
-
-</td>
-</tr>
-</table>
-
-## Máy in hỗ trợ · Supported printers
-
-- **Máy in tem nhiệt hiểu lệnh ZPL** (Zebra, Godex, các dòng TSC có giả lập ZPL…): in RAW, đúng từng điểm theo DPI của máy.
-  *Thermal printers that speak ZPL: RAW printing, dot-accurate at the printer's own DPI.*
-- **Mọi máy in có driver Windows**: máy in tem (Xprinter, TSC…), máy in laser, máy in phun.
-  *Any printer with a Windows driver: label, laser and inkjet printers.*
-- **Xuất PDF** để gửi đi in hoặc lưu trữ. *PDF export for print shops or archiving.*
-
-## Ngôn ngữ, kho mẫu, chia sẻ an toàn · Language, gallery, safe sharing
-
-- **Tiếng Việt / English** — nút `VI / EN` trên thanh công cụ đổi ngôn ngữ ngay, không cần khởi động lại.
-  *The `VI / EN` button switches the interface language live.*
-- **Kho mẫu tem · Template gallery** — 48 mẫu dựng sẵn theo 14 nhóm (sản phẩm, giá, mã vạch, QR, vận chuyển,
-  kính mắt, thời trang, mỹ phẩm, thực phẩm, trang sức, kho, điện tử, niêm phong, văn phòng). Xem với dữ liệu mẫu
-  hoặc **mẫu gốc**, rồi “Dùng mẫu” để chép vào thư viện.
-- **Kiểm tra & chia sẻ · Check & share** — trong Thư viện mẫu: xem mẫu gốc (không ghép dữ liệu), tìm tên công ty,
-  điện thoại, email, website, MST, logo từ máy, phần tử ẩn, bù lệch máy in; chọn cách xử lý từng mục và xuất bản
-  đã làm sạch. *Shows the original template, flags company/personal details and exports a cleaned copy.*
-
-## Biểu tượng · Symbols
-
-Mục **Chèn → Biểu tượng** có sẵn ký hiệu vận chuyển, niêm phong và bán hàng, in đen trắng sắc nét.<br>
-*The **Insert → Symbols** palette has shipping, seal and retail symbols, printed crisp black and white.*
-
-<p align="center"><img src="docs/symbols.png" width="900" alt="Symbols: fragile, this way up, keep dry, seal, QC passed…"></p>
-
-## Mẫu ví dụ · Example templates
-
-Bốn mẫu kèm theo, dùng với `Example_Label_Data.xlsx` (dữ liệu giả lập). Chúng chỉ được chép vào thư viện ở lần
-chạy đầu; mẫu bạn đã xoá sẽ không tự quay lại.<br>
-*Four bundled templates for `Example_Label_Data.xlsx` (fictitious data). They are copied into the library on
-first run only; templates you delete do not come back.*
-
-<p align="center"><img src="docs/examples.png" width="900" alt="Carton label 100x50, fold hang tag 50x68, thermal hang tag 56x83, product label 60x40"></p>
-
-## Cài đặt · Install (Windows)
-
-1. Tải `Temly-Setup-x.y.z.exe` ở [Releases](https://github.com/mrdivein/temly-label-designer/releases/latest).
-   *Download the installer from Releases.*
-2. Chạy tệp cài đặt — không cần quyền quản trị. *Run it — no admin rights needed.*
-3. Đang dùng **Label Printer**? Bản Temly cài đè lên đúng chỗ cũ, mẫu tem và hồ sơ máy in được chuyển sang tự động.
-   *Already on Label Printer? Temly upgrades it in place and carries your templates and printer profiles over.*
-
-## Chạy từ mã nguồn · Run from source
+Cần Python 3.12.
 
 ```bash
 pip install -r requirements.txt
 python -m labelapp
 ```
 
-Muốn đóng góp? Xem [CONTRIBUTING.md](CONTRIBUTING.md). *Want to contribute? See CONTRIBUTING.md.*
+Cách chạy test và phát hành nằm trong [CONTRIBUTING.md](CONTRIBUTING.md). Gặp lỗi hoặc thiếu gì thì mở [issue](https://github.com/mrdivein/temly-label-designer/issues).
