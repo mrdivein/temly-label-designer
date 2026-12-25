@@ -59,7 +59,7 @@ class UpdateController(QObject):
         run_async(us.fetch_manifest, self._on_manifest, self._on_error)
 
     def _on_manifest(self, m):
-        if not us.is_newer(m["version"]):
+        if m is None or not us.is_newer(m["version"]):
             self._busy = False
             self._set("current", "Up to date (%s)" % __version__)
             return

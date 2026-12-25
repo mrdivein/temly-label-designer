@@ -40,11 +40,16 @@ jobs:
             echo "publish=false" >> "$GITHUB_OUTPUT"
           fi
 
-  # The Mac app, for Apple and Intel processors. Pull requests build it too: the .dmg is kept with the run for trying out.
+  # The Mac app, for Apple and Intel processors, added to the release once Windows is out: GitHub is sometimes short of
+  # Macs, and that must not hold back Windows. If a Mac job is dropped, re-run it and it adds its files then.
+  # Pull requests build it too: the .dmg is kept with the run for trying out.
   mac:
-    needs: test
-    if: github.event_name == 'pull_request' || needs.test.outputs.publish == 'true'
+    needs: [test, release]
+    if: ${{ !cancelled() && needs.test.result == 'success' && (github.event_name == 'pull_request' || needs.release.result == 'success') }}
+    permissions:
+      contents: write
     strategy:
+      fail-fast: false
       matrix:
         os: [macos-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
@@ -71,12 +76,20 @@ jobs:
           path: |
             dist/*.dmg
             dist/latest-mac-*.json
+      - name: Add to the release
+        if: needs.release.result == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # the manifest goes last: apps must not see a version whose file is not there yet
+          gh release upload "v${{ needs.test.outputs.version }}" dist/*.dmg --clobber --repo "$GITHUB_REPOSITORY"
+          gh release upload "v${{ needs.test.outputs.version }}" dist/latest-mac-*.json --clobber --repo "$GITHUB_REPOSITORY"
 
   # A new __version__ in labelapp/version.py on the default branch builds the Windows installer and publishes it,
-  # with the Mac disk images and the latest*.json files, as a GitHub Release of this repository. Installed apps pick it up within 4 hours.
+  # with latest.json, as a GitHub Release of this repository. Installed apps pick it up within 4 hours.
   # A version that already has a release is skipped. Needs the repository to be public (apps read releases anonymously).
   release:
-    needs: [test, mac]
+    needs: test
     if: needs.test.outputs.publish == 'true'
     runs-on: windows-latest
     permissions:
@@ -100,10 +113,6 @@ jobs:
           ISCC="/c/Program Files (x86)/Inno Setup 6/ISCC.exe"
           if [ ! -f "$ISCC" ]; then choco install innosetup -y --no-progress; fi
           MSYS_NO_PATHCONV=1 "$ISCC" "/DAppVersion=${{ needs.test.outputs.version }}" installer/temly.iss
-      - uses: actions/download-artifact@v7
-        with:
-          path: dist/mac
-          merge-multiple: true
       - name: Publish the release
         run: |
           VER=${{ needs.test.outputs.version }}
@@ -113,5 +122,5 @@ jobs:
           SIZE=$(stat -c %s "$FILE")
           printf '{"version":"%s","file":"%s","sha256":"%s","size":%s}\n' "$VER" "$FILE" "$SHA" "$SIZE" > latest.json
           cat latest.json
-          gh release create "v$VER" "$FILE" latest.json mac/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+          gh release create "v$VER" "$FILE" latest.json --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Temly $VER" --generate-notes

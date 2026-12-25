@@ -15,6 +15,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import urllib.error
 import urllib.request
 
 from ..version import UPDATE_REPO, __version__
@@ -100,12 +101,15 @@ def validate_manifest(m):
 
 
 def fetch_manifest(url=None, timeout=15):
+    """The newest version, or None on a Mac while the newest release has no Mac file yet (it is added after Windows)."""
     try:
         with _open(url or manifest_url(), timeout) as r:
             data = json.loads(r.read(256 * 1024).decode("utf-8"))
     except UpdateError:
         raise
     except Exception as e:
+        if sys.platform == "darwin" and isinstance(e, urllib.error.HTTPError) and e.code == 404:
+            return None
         raise UpdateError("Could not read update information: %s" % (getattr(e, "reason", None) or e))
     return validate_manifest(data)
 
