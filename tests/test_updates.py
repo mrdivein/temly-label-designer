@@ -97,6 +97,9 @@ def test_tampered_installer_is_rejected_and_deleted(env):
 def test_missing_manifest_is_a_clean_error(monkeypatch, server):
     base, _ = server
     monkeypatch.setenv("TEMLY_UPDATE_MANIFEST", base + "/nothing.json")
+    monkeypatch.setattr(us.sys, "platform", "darwin")            # released for Windows, the Mac file still being built
+    assert us.fetch_manifest() is None
+    monkeypatch.setattr(us.sys, "platform", "win32")
     with pytest.raises(us.UpdateError):
         us.fetch_manifest()
 
