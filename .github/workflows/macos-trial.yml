@@ -1,0 +1,16 @@
+name: macOS trial
+on:
+  push:
+    branches: [claude/project-thread-qr3gd0]
+permissions:
+  contents: read
+jobs:
+  trial:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: sed 's/^PySide6$/PySide6_Essentials/' requirements.txt > r.txt; pip install -q -r r.txt; python trial/trial.py
