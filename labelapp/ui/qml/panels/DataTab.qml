@@ -10,6 +10,8 @@ ColumnLayout {
     spacing: 0
     signal openExcel()
     signal openGoogle()
+    signal openJson()
+    signal openSources()
     signal printQueue(string scope)
     signal openBatchScan()
     function focusScan() { scanField.forceActiveFocus(); scanField.selectAll() }
@@ -22,11 +24,13 @@ ColumnLayout {
             anchors.centerIn: parent; width: parent.width - Theme.s6 * 2; spacing: Theme.s3
             Text { text: Data.loading ? qsTr("Đang tải dữ liệu…") : qsTr("Chưa có dữ liệu"); Layout.alignment: Qt.AlignHCenter
                 font.family: Theme.fontFamily; font.pixelSize: Theme.fsLg; font.weight: Font.DemiBold; color: Theme.text }
-            Text { text: qsTr("Mở tệp Excel hoặc Google Sheet để xem trước và in mỗi dòng một tem.")
+            Text { text: qsTr("Mở Excel, Google Sheet hoặc JSON để xem trước và in mỗi dòng một tem.")
                 Layout.fillWidth: true; wrapMode: Text.Wrap; horizontalAlignment: Text.AlignHCenter
                 font.family: Theme.fontFamily; font.pixelSize: Theme.fsBase; color: Theme.textMuted }
             AppButton { text: qsTr("Mở tệp Excel…"); kind: "primary"; Layout.alignment: Qt.AlignHCenter; onClicked: t.openExcel(); enabled: !Data.loading }
             AppButton { text: "Google Sheet…"; Layout.alignment: Qt.AlignHCenter; onClicked: t.openGoogle(); enabled: !Data.loading }
+            AppButton { text: qsTr("Mở tệp JSON…"); Layout.alignment: Qt.AlignHCenter; onClicked: t.openJson(); enabled: !Data.loading }
+            AppButton { visible: Data.sources.length > 0; text: qsTr("Quản lý bộ dữ liệu…"); kind: "ghost"; Layout.alignment: Qt.AlignHCenter; onClicked: t.openSources() }
         }
     }
 
@@ -41,8 +45,9 @@ ColumnLayout {
             spacing: Theme.s2
             RowLayout {
                 spacing: Theme.s2
-                Text { text: Data.sourceLabel; Layout.fillWidth: true; elide: Text.ElideMiddle
+                Text { text: (I18n.language, I18n.tr(Data.sourceLabel)); Layout.fillWidth: true; elide: Text.ElideMiddle
                     font.family: Theme.fontFamily; font.pixelSize: Theme.fsSm; font.weight: Font.Medium; color: Theme.textMuted }
+                IconButton { iconName: "gear"; implicitWidth: 26; implicitHeight: 26; tip: qsTr("Quản lý bộ dữ liệu…"); onClicked: t.openSources() }
                 ComboField {
                     visible: Data.sheetNames.length > 1
                     Layout.preferredWidth: 110; implicitHeight: Theme.controlHSm
@@ -147,7 +152,7 @@ ColumnLayout {
             }
             Text {
                 visible: Scan.status.length > 0
-                text: Scan.status; Layout.fillWidth: true; elide: Text.ElideRight
+                text: (I18n.language, I18n.tr(Scan.status)); Layout.fillWidth: true; elide: Text.ElideRight
                 font.family: Theme.fontFamily; font.pixelSize: Theme.fsSm; font.weight: Font.Medium
                 color: Scan.statusKind === "error" ? Theme.danger : (Scan.statusKind === "ok" ? Theme.success : Theme.textMuted)
             }
@@ -163,7 +168,7 @@ ColumnLayout {
             }
             RowLayout {
                 spacing: Theme.s1
-                Text { text: Data.rowLabel + (Data.filteredCount !== Data.rowCount ? "  ·  " + Data.filteredCount + qsTr(" kết quả") : "")
+                Text { text: (I18n.language, I18n.tr(Data.rowLabel)) + (Data.filteredCount !== Data.rowCount ? "  ·  " + Data.filteredCount + qsTr(" kết quả") : "")
                     Layout.fillWidth: true; font.family: Theme.fontFamily; font.pixelSize: Theme.fsSm; color: Theme.textMuted; elide: Text.ElideRight }
                 IconButton { text: "‹"; tip: qsTr("Dòng trước"); width: 26; height: 26; implicitWidth: 26; implicitHeight: 26; onClicked: Data.step(-1) }
                 IconButton { text: "›"; tip: qsTr("Dòng sau"); width: 26; height: 26; implicitWidth: 26; implicitHeight: 26; onClicked: Data.step(1) }

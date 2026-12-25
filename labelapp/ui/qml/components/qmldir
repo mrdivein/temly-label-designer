@@ -23,3 +23,4 @@ SegmentedTab 1.0 SegmentedTab.qml
 AutoTile 1.0 AutoTile.qml
 SegmentBar 1.0 SegmentBar.qml
 ChoiceCard 1.0 ChoiceCard.qml
+RoutePicker 1.0 RoutePicker.qml

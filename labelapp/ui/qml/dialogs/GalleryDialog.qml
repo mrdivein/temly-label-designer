@@ -71,7 +71,7 @@ AppDialog {
                                         width: 30; height: 30; radius: 8; anchors.verticalCenter: parent.verticalCenter
                                         color: chip.on ? Theme.accent : Theme.surfaceAlt
                                         Text { anchors.centerIn: parent; text: chip.modelData.icon; font.pixelSize: 15
-                                            color: chip.on ? Theme.onAccent : Theme.textMuted }
+                                            color: chip.on ? Theme.accentText : Theme.textMuted }
                                     }
                                     Column {
                                         anchors.verticalCenter: parent.verticalCenter

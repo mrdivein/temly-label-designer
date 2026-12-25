@@ -90,7 +90,7 @@ AppDialog {
                                 border.width: 1; border.color: chip.on ? Theme.accent : Theme.borderStrong }
                             contentItem: Text { id: chipText; text: d.sizeText(chip.modelData); horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
                                 font.family: Theme.fontFamily; font.pixelSize: Theme.fsBase; font.weight: Font.Medium
-                                color: chip.on ? Theme.onAccent : Theme.text }
+                                color: chip.on ? Theme.accentText : Theme.text }
                             onClicked: { d.sizeIndex = index; d.applySize() }
                         }
                     }

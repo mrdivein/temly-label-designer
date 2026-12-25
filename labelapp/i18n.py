@@ -7,16 +7,19 @@ switching language calls QQmlEngine.retranslate(), which refreshes every qsTr bi
 
 Keys may hold ``{}`` slots: trf() formats the English template, and tr() also recognises an already formatted
 Vietnamese message (e.g. a status line built with an f-string) by matching it against those templates.
+Messages that Python writes in English get their Vietnamese text from ``i18n_vi.VI`` the same way.
 """
 import re
 
 from .i18n_en import EN
+from .i18n_vi import VI
 
 LANGUAGES = (("vi", "Tiếng Việt"), ("en", "English"))
 DEFAULT_LANGUAGE = "vi"
 
 _lang = DEFAULT_LANGUAGE
-_patterns = None
+_TABLES = {"en": EN, "vi": VI}
+_patterns = {}
 
 
 def language():
@@ -30,33 +33,36 @@ def set_language(lang):
     return _lang
 
 
-def _compiled():
-    global _patterns
-    if _patterns is None:
+def _compiled(lang):
+    if lang not in _patterns:
         pats = []
-        for vi, en in EN.items():
+        for vi, en in _TABLES[lang].items():
             if "{}" not in vi:
                 continue
             parts = vi.split("{}")
             rx = re.compile("(.+?)".join(re.escape(p) for p in parts), re.S)
             pats.append((len(vi) - 2 * (len(parts) - 1), rx, en))
         pats.sort(key=lambda p: -p[0])           # most specific (longest fixed text) first
-        _patterns = [(rx, en) for _, rx, en in pats]
-    return _patterns
+        _patterns[lang] = [(rx, en) for _, rx, en in pats]
+    return _patterns[lang]
 
 
 def tr(text, lang=None):
-    """English for a Vietnamese UI string when the language is English; the text itself otherwise."""
-    if (lang or _lang) != "en" or not text:
+    """`text` in the interface language: Vietnamese sources become English and Python's English messages Vietnamese.
+    Text in neither table passes through; a multi-line message is looked up whole, then line by line."""
+    if not text:
         return text
+    lang = lang or _lang
     s = str(text)
-    hit = EN.get(s)
+    hit = _TABLES[lang].get(s)
     if hit is not None:
         return hit
-    for rx, en in _compiled():
+    for rx, target in _compiled(lang):
         m = rx.fullmatch(s)
         if m:
-            return en.format(*(tr(g, "en") for g in m.groups()))
+            return target.format(*(tr(g, lang) for g in m.groups()))
+    if "\n" in s:
+        return "\n".join(tr(line, lang) for line in s.split("\n"))
     return s
 
 

@@ -13,8 +13,9 @@ from ..core.binding import bind_row_to_template
 from ..core.compensation import compensation_from_measurements
 from ..core.test_patterns import (compare_sheet_geometry, make_barcode_quality_test_cfg, make_calibration_test_cfg,
                                   make_compare_sheet_cfg, make_ruler_overlay_cfg, make_text_quality_test_cfg)
-from ..services.print_service import PrintService, describe_route
-from ..services.printer_service import enum_printers, is_virtual_printer_name, preferred_printer, printer_info, status_text
+from ..services.print_service import ROUTE_DRIVER, ROUTE_ZPL, DriverJob, PrintService, default_route, describe_route
+from ..services.printer_service import (enum_printers, is_virtual_printer_name, open_printer_window, preferred_printer, printer_info,
+                                        status_text)
 from .models import QueueModel
 from .tasks import run_async
 
@@ -82,9 +83,26 @@ class PrintController(QObject):
     printer = Property(str, _get_printer, _set_printer, notify=printerChanged)
 
     def _get_route(self):
-        return describe_route(self._printer) if self._printer else ''
+        return describe_route(self._route_kind(self._printer)) if self._printer else ''
 
     route = Property(str, _get_route, notify=printerChanged)
+
+    # How each printer is driven ("zpl" | "driver"), remembered per printer name.
+    def _route_kind(self, printer):
+        if is_virtual_printer_name(printer):
+            return ROUTE_DRIVER
+        return (self.workspace.get('qt_print_routes') or {}).get(printer) or default_route(printer)
+
+    def _get_route_kind(self):
+        return self._route_kind(self._printer)
+
+    def _set_route_kind(self, kind):
+        if kind not in (ROUTE_ZPL, ROUTE_DRIVER) or not self._printer or self._get_virtual() or kind == self._get_route_kind():
+            return
+        self.workspace.set('qt_print_routes', dict(self.workspace.get('qt_print_routes') or {}, **{self._printer: kind}))
+        self.printerChanged.emit()
+
+    routeKind = Property(str, _get_route_kind, _set_route_kind, notify=printerChanged)
 
     def _get_virtual(self):
         return bool(self._printer) and is_virtual_printer_name(self._printer)
@@ -171,6 +189,14 @@ class PrintController(QObject):
         lines += ["", "Windows cannot report the actual physical skew of the loaded paper."]
         return "\n".join(lines)
 
+    @Slot(str)
+    def openPrinterWindow(self, what):
+        """Windows' own window for the selected printer ("properties" | "queue" | "preferences") or the printer "list"."""
+        try:
+            open_printer_window(what, '' if what == 'list' else self._validated_printer())
+        except Exception as e:
+            self.error.emit('Windows printer window', str(e))
+
     def _validated_printer(self):
         if not self._printer:
             raise RuntimeError("No Windows printer is selected. Select a physical or virtual printer first.")
@@ -221,7 +247,7 @@ class PrintController(QObject):
             out['errors'] = [str(e)]
             return out
         out.update(ok=not errors, errors=errors, warnings=warnings[:12], printer=printer, copies=cfg.get('copies', 1),
-                   paper=f"{cfg.get('width_mm')} × {cfg.get('height_mm')} mm", dpi=cfg.get('dpi'), route=describe_route(printer))
+                   paper=f"{cfg.get('width_mm')} × {cfg.get('height_mm')} mm", dpi=cfg.get('dpi'), route=describe_route(self._route_kind(printer)))
         return out
 
     @Slot()
@@ -232,7 +258,7 @@ class PrintController(QObject):
             row = self.data.current_row_dict()
             self.service.begin_job(cfg.get('copies', 1), self.document.cfg, self.document.templateName)
             try:
-                self.service.print_cfg(cfg, printer, row)
+                self.service.print_cfg(cfg, printer, row, self._route_kind(printer))
             finally:
                 self.service.end_job()
             self.service.record_history(cfg, printer, row, "Print Current", self.document.templateName)
@@ -301,7 +327,7 @@ class PrintController(QObject):
             out['errors'] = [str(e)]
             return out
         out.update(ok=not errors, errors=errors, warnings=warnings[:12], printer=printer, copies=1,
-                   paper=f"{cfg.get('width_mm')} × {cfg.get('height_mm')} mm", dpi=cfg.get('dpi'), route=describe_route(printer))
+                   paper=f"{cfg.get('width_mm')} × {cfg.get('height_mm')} mm", dpi=cfg.get('dpi'), route=describe_route(self._route_kind(printer)))
         return out
 
     @Slot(str)
@@ -311,7 +337,7 @@ class PrintController(QObject):
             printer = self._validated_printer()
             cfg = self._test_cfg(kind)
             row = self.data.current_row_dict() if kind == 'current' else {}
-            self.service.print_cfg(cfg, printer, row)
+            self.service.print_cfg(cfg, printer, row, self._route_kind(printer))
             self.service.record_history(cfg, printer, row, action, self.document.templateName)
             if kind.startswith('compare'):
                 self.workspace.set('last_compare', {
@@ -448,7 +474,10 @@ class PrintController(QObject):
         self.service.begin_job(sum(max(1, int(q)) for _i, q in jobs), self.document.cfg, self.document.templateName)
         self._batch = {'jobs': list(jobs), 'ids': list(ids) if ids is not None else list(range(len(jobs))), 'done': [],
                        'n': 0, 'failed': 0, 'cancel': False, 'waiting': False, 'printer': printer,
-                       'base': self.document.cfg, 'action': action}
+                       'base': self.document.cfg, 'action': action, 'route': self._route_kind(printer),
+                       'driver_job': None, 'history': []}
+        if self._batch['route'] == ROUTE_DRIVER:            # one PDF for the whole batch, sent once at the end
+            self._batch['driver_job'] = DriverJob(self.service)
         self._busy = True
         self._progress = 0.0
         self._progress_text = 'Starting…'
@@ -467,7 +496,7 @@ class PrintController(QObject):
             raise RuntimeError('Preflight: ' + '; '.join(errors[:4]))
         self.service.begin_job(cfg['copies'], self.document.cfg, self.document.templateName)
         try:
-            self.service.print_cfg(cfg, printer, row)
+            self.service.print_cfg(cfg, printer, row, self._route_kind(printer))
         finally:
             self.service.end_job()
         self.service.record_history(cfg, printer, row, action, self.document.templateName)
@@ -475,13 +504,17 @@ class PrintController(QObject):
     def _finish_batch(self, text):
         b = self._batch
         self._batch = None
+        if b['driver_job'] is not None:                      # collected but never sent: nothing reached the printer
+            b['driver_job'].close()
+            b['done'] = []
+            self.service.cancel_job()
+            text += ' Nothing was printed.'
         self.service.end_job()
         self._busy = False
         self.busyChanged.emit()
         self.message.emit(text)
         self.batchFinished.emit(text)
-        if b is not None:
-            self.jobsPrinted.emit(b['action'], [b['ids'][n] for n in b['done']])
+        self.jobsPrinted.emit(b['action'], [b['ids'][n] for n in b['done']])
 
     @Slot()
     def cancelBatch(self):
@@ -511,10 +544,27 @@ class PrintController(QObject):
         if b is None or b['waiting']:
             return
         jobs = b['jobs']
-        if b['cancel']:
+        sent = b['route'] == ROUTE_DRIVER and b['driver_job'] is None
+        if sent and b['history']:                            # log the rows of the sent job, one per tick
+            cfg, row = b['history'].pop(0)
+            self.service.record_history(cfg, b['printer'], row, b['action'], self.document.templateName)
+            self._batch_timer.start(5)
+            return
+        if b['cancel'] and not sent:
             self._finish_batch(f"{b['action']}: cancelled after {b['n']}/{len(jobs)} rows.")
             return
         if b['n'] >= len(jobs):
+            if b['driver_job'] is not None and b['driver_job'].pages:
+                try:
+                    self.service.send_driver_job(b['driver_job'], b['printer'])
+                except Exception as ex:
+                    self._finish_batch(f"{b['action']}: failed.")
+                    self.error.emit('Print error', str(ex))
+                    return
+                b['driver_job'].close()
+                b['driver_job'] = None
+                self._batch_timer.start(5)
+                return
             tail = f" ({b['failed']} skipped)" if b['failed'] else ""
             self._finish_batch(f"{b['action']}: printed {len(jobs) - b['failed']} rows{tail}.")
             return
@@ -525,8 +575,12 @@ class PrintController(QObject):
             row = self.data.ds.rows[i]
             cfg = bind_row_to_template(b['base'], row)
             cfg['copies'] = max(1, int(q))
-            self.service.print_cfg(cfg, b['printer'], row)
-            self.service.record_history(cfg, b['printer'], row, b['action'], self.document.templateName)
+            if b['driver_job'] is not None:
+                b['driver_job'].add(cfg)
+                b['history'].append((cfg, row))
+            else:
+                self.service.print_cfg(cfg, b['printer'], row, b['route'])
+                self.service.record_history(cfg, b['printer'], row, b['action'], self.document.templateName)
         except Exception as ex:
             b['waiting'] = True
             self.batchError.emit(i + 1, str(ex))

@@ -110,8 +110,8 @@ Item {
     }
     function fit() {
         var p = Doc.paperRect
-        // Free area: 40 px around the label, plus the floating zoom bar's height kept clear at the bottom.
-        var padTop = 40, padBottom = 40 + viewControls.height
+        // Free area around the label: room above for the selection toolbar and below for the floating zoom bar.
+        var padTop = ctxBar.height + 14, padBottom = 40 + viewControls.height
         var aw = width - rulerSize - 80, ah = height - rulerSize - padTop - padBottom
         if (aw < 50 || ah < 50 || p.w <= 0 || p.h <= 0) return
         var pw = quarterTurn ? p.h : p.w, ph = quarterTurn ? p.w : p.h
@@ -531,9 +531,19 @@ Item {
         opacity: wanted ? 1 : 0
         Behavior on opacity { NumberAnimation { duration: Theme.dFast; easing.type: Easing.OutCubic } }
         readonly property real gap: 40                      // clears the rotate knob above the selection
+        // Outside the label whenever there is room, so it never hides what is being edited: above it, else below it,
+        // else (zoomed in) next to the selection.
+        readonly property real labelTop: view.toScreenY(view.paper.y)
+        readonly property real labelBottom: view.toScreenY(view.paper.y + view.paper.h)
         x: view.selBox ? Math.max(view.rulerSize + 4, Math.min(view.width - width - 4, view.selBox.x + view.selBox.w / 2 - width / 2)) : x
         y: {
             if (!view.selBox) return y
+            if (!view.rotated) {
+                var over = Math.min(labelTop - 8, view.selBox.y - gap) - height
+                if (over >= view.rulerSize + 4) return over
+                var under = Math.max(labelBottom + 8, view.selBox.y + view.selBox.h + 14)
+                if (under + height <= view.height - viewControls.height - Theme.s4 - 4) return under
+            }
             var above = view.selBox.y - height - gap
             if (above >= view.rulerSize + 4) return above
             return Math.min(view.height - height - viewControls.height - Theme.s5, view.selBox.y + view.selBox.h + 14)
@@ -585,8 +595,8 @@ Item {
                 onClicked: Doc.setProp("bold", !Doc.elementBold(view.selFirst)) }
             Separator { visible: view.selText; vertical: true; anchors.verticalCenter: parent.verticalCenter }
             IconButton { iconName: "duplicate"; tip: qsTr("Nhân bản (Ctrl+D)"); onClicked: Doc.duplicateSelected() }
-            IconButton { iconName: "rotl"; enabled: view.selEditable; tip: Doc.selectionCount > 1 ? qsTr("Xoay cả khối −90°") : "Xoay −90°"; onClicked: Doc.rotateBy(-90) }
-            IconButton { iconName: "rotr"; enabled: view.selEditable; tip: Doc.selectionCount > 1 ? qsTr("Xoay cả khối 90°") : "Xoay 90°"; onClicked: Doc.rotateBy(90) }
+            IconButton { iconName: "rotl"; enabled: view.selEditable; tip: Doc.selectionCount > 1 ? qsTr("Xoay cả khối −90°") : qsTr("Xoay −90°"); onClicked: Doc.rotateBy(-90) }
+            IconButton { iconName: "rotr"; enabled: view.selEditable; tip: Doc.selectionCount > 1 ? qsTr("Xoay cả khối 90°") : qsTr("Xoay 90°"); onClicked: Doc.rotateBy(90) }
             IconButton { iconName: "centerh"; enabled: view.selEditable; tip: qsTr("Căn giữa theo chiều ngang của tem"); onClicked: Doc.centerOnLabel("h") }
             IconButton { iconName: "centerv"; enabled: view.selEditable; tip: qsTr("Căn giữa theo chiều dọc của tem"); onClicked: Doc.centerOnLabel("v") }
             IconButton { id: alignBtn; objectName: "ctxAlign"; visible: Doc.selectionCount > 1 && !Doc.selectionIsGroup; iconName: "align_left"

@@ -16,6 +16,8 @@ Toolbar {
     signal openLibrary()
     signal openExcel()
     signal openGoogle()
+    signal openJson()
+    signal openSources()
     signal importTemplate()
     signal newTemplate()
     signal openGallery()
@@ -54,8 +56,9 @@ Toolbar {
 
     ComboField {
         id: tpl
-        Layout.preferredWidth: bar.roomy ? 250 : 180
-        Layout.minimumWidth: 130
+        // the two lists give way first when the bar is full, so nothing is pushed off the right edge
+        Layout.fillWidth: true; Layout.preferredWidth: bar.roomy ? 250 : 180; Layout.maximumWidth: bar.roomy ? 250 : 180
+        Layout.minimumWidth: 110
         model: Lib.names
         currentIndex: Math.max(0, Lib.names.indexOf(Doc.templateName))
         displayText: Doc.templateName.length ? Doc.templateName.replace(/\.json$/i, "") : qsTr("Chưa có mẫu")
@@ -100,23 +103,25 @@ Toolbar {
     ToolButton2 {
         text: Data.hasData ? qsTr("Dữ liệu") : qsTr("Mở dữ liệu")
         iconName: "data"; tint: Theme.data; dropDown: true; showLabel: bar.roomy || !Data.hasData
-        tip: qsTr("Mở Excel hoặc Google Sheet")
+        tip: qsTr("Mở Excel, Google Sheet hoặc JSON")
         onClicked: dataMenu.popup(0, height + 4)
         AppMenu {
             id: dataMenu
+            // the sources used last; the rest are in the manager. (An Instantiator with insertItem keeps them on top:
+            // a Repeater inside a menu puts its items in the wrong place when the list changes.)
+            Instantiator { model: Data.sources.filter(s => !s.missing).slice(0, 8)
+                onObjectAdded: (i, item) => dataMenu.insertItem(i, item)
+                onObjectRemoved: (i, item) => dataMenu.removeItem(item)
+                delegate: AppMenuItem { required property var modelData
+                    text: modelData.name; checkable: true; checked: modelData.active
+                    hint: ({ google: "Google Sheet", excel: "Excel", json: "JSON" })[modelData.kind]
+                    onTriggered: { checked = Qt.binding(() => modelData.active); Data.openSource(modelData.id) } } }
+            AppMenuSeparator { visible: Data.sources.some(s => !s.missing); height: visible ? implicitHeight : 0 }
+            AppMenuItem { text: qsTr("Quản lý bộ dữ liệu…"); onTriggered: bar.openSources() }
             AppMenuItem { text: qsTr("Mở tệp Excel…"); hint: "Ctrl+O"; onTriggered: bar.openExcel() }
+            AppMenuItem { text: qsTr("Mở tệp JSON…"); onTriggered: bar.openJson() }
             AppMenuItem { text: "Google Sheet…"; onTriggered: bar.openGoogle() }
             AppMenuSeparator {}
-            Repeater { model: Data.savedSheets
-                AppMenuItem { required property var modelData; required property int index
-                    text: "Google Sheet · " + modelData.name + (modelData.tab ? "  [" + modelData.tab + "]" : "")
-                    onTriggered: Data.loadSavedGoogle(index) } }
-            AppMenuSeparator { visible: Data.savedSheets.length > 0 }
-            Repeater { model: Data.recentExcel
-                AppMenuItem { required property var modelData
-                    text: "Excel · " + modelData.name
-                    onTriggered: Data.loadExcel(modelData.path) } }
-            AppMenuSeparator { visible: Data.recentExcel.length > 0 }
             AppMenuItem { text: qsTr("Tải lại dữ liệu"); hint: "F5"; enabled: Data.hasData; onTriggered: Data.reload() }
             AppMenuItem { text: qsTr("Chèn trường dữ liệu vào tem…"); enabled: Data.hasData; onTriggered: bar.addField() }
             AppMenuSeparator { visible: App.legacyAvailable }
@@ -131,7 +136,7 @@ Toolbar {
         Row {
             id: navRow; anchors.centerIn: parent; spacing: 0
             IconButton { iconName: "prev"; width: 28; height: 28; tip: qsTr("Dòng trước") + " (PgUp)"; onClicked: Data.step(-1) }
-            Text { text: Data.rowLabel; anchors.verticalCenter: parent.verticalCenter; leftPadding: 2; rightPadding: 2
+            Text { text: (I18n.language, I18n.tr(Data.rowLabel)); anchors.verticalCenter: parent.verticalCenter; leftPadding: 2; rightPadding: 2
                 font.family: Theme.fontFamily; font.pixelSize: Theme.fsBase; font.weight: Font.DemiBold; color: Theme.data }
             IconButton { iconName: "next"; width: 28; height: 28; tip: qsTr("Dòng sau") + " (PgDn)"; onClicked: Data.step(1) }
         }
@@ -155,7 +160,7 @@ Toolbar {
                 Rectangle { width: 8; height: 8; radius: 4; anchors.right: parent.right; anchors.bottom: parent.bottom
                     border.width: 1.5; border.color: Theme.surfaceAlt
                     color: Printing.printer.length ? Theme.printColor : Theme.warning }
-                C.ToolTip.visible: pHover.hovered; C.ToolTip.text: Printing.route.length ? qsTr("Đường in: ") + Printing.route : qsTr("Chưa chọn máy in")
+                C.ToolTip.visible: pHover.hovered; C.ToolTip.text: Printing.route.length ? qsTr("Đường in: ") + (I18n.language, I18n.tr(Printing.route)) : qsTr("Chưa chọn máy in")
                 HoverHandler { id: pHover }
             }
             ComboField {
@@ -165,9 +170,19 @@ Toolbar {
                 currentIndex: Math.max(0, Printing.printers.indexOf(Printing.printer))
                 displayText: Printing.printer.length ? Printing.printer : (Printing.printersLoading ? qsTr("Đang tìm máy in…") : qsTr("Chưa có máy in"))
                 onActivated: (i) => Printing.printer = Printing.printers[i]
-                C.ToolTip.visible: hovered && !popup.visible; C.ToolTip.text: Printing.route.length ? qsTr("Đường in: ") + Printing.route : qsTr("Chưa chọn máy in"); C.ToolTip.delay: 600
+                C.ToolTip.visible: hovered && !popup.visible; C.ToolTip.text: Printing.route.length ? qsTr("Đường in: ") + (I18n.language, I18n.tr(Printing.route)) : qsTr("Chưa chọn máy in"); C.ToolTip.delay: 600
             }
-            IconButton { iconName: "refresh"; width: 28; height: 28; tip: qsTr("Tìm lại máy in"); onClicked: Printing.refreshPrinters() }
+            IconButton { iconName: "gear"; width: 28; height: 28; tip: qsTr("Quản lý máy in"); onClicked: printerMenu.popup(0, height + 4)
+                AppMenu {
+                    id: printerMenu
+                    AppMenuItem { text: qsTr("Thuộc tính máy in (Windows)…"); enabled: Printing.printer.length > 0; onTriggered: Printing.openPrinterWindow("properties") }
+                    AppMenuItem { text: qsTr("Hàng đợi in (Windows)…"); enabled: Printing.printer.length > 0; onTriggered: Printing.openPrinterWindow("queue") }
+                    AppMenuItem { text: qsTr("Tuỳ chọn in (Windows)…"); enabled: Printing.printer.length > 0; onTriggered: Printing.openPrinterWindow("preferences") }
+                    AppMenuItem { text: qsTr("Mọi máy in trong Windows…"); onTriggered: Printing.openPrinterWindow("list") }
+                    AppMenuSeparator {}
+                    AppMenuItem { text: qsTr("Tìm lại máy in"); onTriggered: Printing.refreshPrinters() }
+                }
+            }
             Text { visible: bar.roomy; text: qsTr("Số bản"); font.family: Theme.fontFamily; font.pixelSize: Theme.fsSm; font.weight: Font.DemiBold; color: Theme.textMuted
                 Layout.leftMargin: Theme.s1 }
             NumberField {

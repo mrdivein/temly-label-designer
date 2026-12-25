@@ -39,7 +39,7 @@ C.Button {
         }
     }
     readonly property color fgColor: !enabled ? Theme.disabledFg
-             : kind === "primary" ? Theme.onAccent
+             : kind === "primary" ? Theme.accentText
              : kind === "print" ? Theme.onPrint
              : kind === "danger" ? Theme.danger
              : kind === "data" ? Theme.data : Theme.text

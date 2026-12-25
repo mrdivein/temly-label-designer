@@ -14,6 +14,8 @@ Panel {
     readonly property int tabData: 2
     signal openExcel()
     signal openGoogle()
+    signal openJson()
+    signal openSources()
     signal addFieldRequested()
     signal addImageRequested()
     signal printQueue(string scope)
@@ -288,6 +290,8 @@ Panel {
                 id: dataTab
                 onOpenExcel: p.openExcel()
                 onOpenGoogle: p.openGoogle()
+                onOpenJson: p.openJson()
+                onOpenSources: p.openSources()
                 onPrintQueue: (scope) => p.printQueue(scope)
                 onOpenBatchScan: p.openBatchScan()
             }
@@ -353,7 +357,7 @@ Panel {
                                 width: swText.implicitWidth + 12; height: 20; radius: 10
                                 color: row.printed ? (swMa.containsMouse ? Theme.hover : "transparent") : Theme.dangerSoft
                                 border.width: 1; border.color: row.printed ? Theme.borderStrong : Theme.danger
-                                Text { id: swText; anchors.centerIn: parent; text: row.printed ? "In" : qsTr("Không in")
+                                Text { id: swText; anchors.centerIn: parent; text: row.printed ? qsTr("In") : qsTr("Không in")
                                     font.family: Theme.fontFamily; font.pixelSize: Theme.fsXs; font.weight: Font.DemiBold
                                     color: row.printed ? Theme.textMuted : Theme.danger }
                                 MouseArea { id: swMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor

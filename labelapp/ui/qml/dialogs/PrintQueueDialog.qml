@@ -7,8 +7,8 @@ import "../components"
 AppDialog {
     id: d
     signal exportRequested()
-    title: Printing.queueTitle
-    subtitle: Printing.queueSummary
+    title: (I18n.language, I18n.tr(Printing.queueTitle))
+    subtitle: (I18n.language, I18n.tr(Printing.queueSummary))
     contentPadding: 0
     width: Math.min(parent ? parent.width - 80 : 900, 920)
     height: Math.min(parent ? parent.height - 80 : 640, 640)
@@ -63,6 +63,7 @@ AppDialog {
                 Text { text: qsTr("Đặt số lượng tất cả bằng"); font.family: Theme.fontFamily; font.pixelSize: Theme.fsSm; color: Theme.textMuted }
                 NumberField { id: allQty; Layout.preferredWidth: 64; implicitHeight: 26; value: 1; step: 1; decimals: 0; from: 1; to: 999; onEdited: (v) => Printing.setAllQty(v) }
                 Item { Layout.fillWidth: true }
+                RoutePicker { Layout.maximumWidth: 330 }
                 Text { id: err; visible: text.length > 0; color: Theme.danger; font.family: Theme.fontFamily; font.pixelSize: Theme.fsSm; elide: Text.ElideRight; Layout.maximumWidth: 360 }
             }
         }
@@ -71,10 +72,10 @@ AppDialog {
         AppButton { text: qsTr("Xuất tất cả ra PDF…"); kind: "ghost"; onClicked: d.exportRequested() },
         Item { Layout.fillWidth: true },
         AppButton { text: qsTr("Huỷ"); kind: "ghost"; onClicked: d.close() },
-        AppButton { text: qsTr("In ") + Printing.queueSummary.split("·").pop().trim(); kind: "primary"; enabled: !Printing.busy
+        AppButton { text: qsTr("In ") + (I18n.language, I18n.tr(Printing.queueSummary)).split("·").pop().trim(); kind: "primary"; enabled: !Printing.busy
             onClicked: {
                 var r = Printing.prepareQueuePrint()
-                if (!r.ok) { err.text = r.errors.join("  "); return }
+                if (!r.ok) { err.text = r.errors.map(I18n.tr).join("  "); return }
                 err.text = ""
                 d.close(); Printing.startQueue()
             } }

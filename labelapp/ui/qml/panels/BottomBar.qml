@@ -35,7 +35,7 @@ Panel {
             Rectangle { width: 7; height: 7; radius: 3.5; anchors.verticalCenter: parent.verticalCenter
                 color: Printing.printer.length ? Theme.printColor : Theme.warning }
             Text {
-                text: Printing.route.length ? qsTr("Đường in: ") + Printing.route : qsTr("Chưa chọn máy in")
+                text: Printing.route.length ? qsTr("Đường in: ") + (I18n.language, I18n.tr(Printing.route)) : qsTr("Chưa chọn máy in")
                 font.family: Theme.fontFamily; font.pixelSize: Theme.fsSm; color: Theme.textFaint
             }
         }
