@@ -54,9 +54,10 @@ jobs:
         with:
           python-version: '3.12'
       # The Qt add-ons (web engine, 3D...) are not used and would triple the size of the app.
+      # PyMuPDF 2 has no build for Intel Macs; --only-binary picks the last version that does instead of compiling it.
       - run: |
           sed -i '' 's/^PySide6$/PySide6_Essentials/' requirements.txt
-          pip install -r requirements.txt -r requirements-dev.txt pyinstaller
+          pip install --only-binary pymupdf -r requirements.txt -r requirements-dev.txt pyinstaller
       - run: python -m pytest -q tests
       - run: pyinstaller --noconfirm packaging_qt.spec
       - name: The built app starts
