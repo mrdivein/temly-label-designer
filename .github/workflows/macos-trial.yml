@@ -17,43 +17,30 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
-      - run: sw_vers; uname -m; pip install -q -r requirements.txt -r requirements-dev.txt pyinstaller
-      - name: Tests
-        continue-on-error: true
-        run: python -m pytest -q tests 2>&1 | tail -60
-      - name: Raw job through CUPS arrives unchanged
-        continue-on-error: true
+      - run: sw_vers; uname -m; pip install -q -r requirements.txt
+      - name: ZPL through a queue that has a driver
         run: |
-          python - <<'P' &
-          import socket
-          s = socket.create_server(("127.0.0.1", 9100)); s.settimeout(60)
-          c, _ = s.accept(); c.settimeout(20); d = b""
+          cat > /tmp/recv.py <<'P'
+          import socket, sys
+          s = socket.create_server(("127.0.0.1", 9100)); s.settimeout(40)
+          c, _ = s.accept(); c.settimeout(10); d = b""
           try:
               while (b := c.recv(65536)): d += b
           except TimeoutError: pass
           open("/tmp/got.zpl", "wb").write(d)
           P
-          sleep 1
           printf '^XA^FO50,50^A0N,40,40^FDTEMLY^FS^XZ\r\n' > /tmp/sent.zpl
-          sudo lpadmin -p TemlyTrial -E -v socket://127.0.0.1:9100 -m raw || true
-          lpstat -v; lp -d TemlyTrial -o raw /tmp/sent.zpl
-          wait; cmp /tmp/sent.zpl /tmp/got.zpl && echo "RAW OK: identical"
-      - name: Build .app
+          python /tmp/recv.py & P=$!
+          sleep 1
+          lpinfo -m | grep -iE "zebra|label|generic|godex" | head
+          sudo lpadmin -p TemlyTrial -E -v socket://127.0.0.1:9100 -m drv:///sample.drv/zebra.ppd || sudo lpadmin -p TemlyTrial -E -v socket://127.0.0.1:9100 -m drv:///sample.drv/generic.ppd || true
+          lpstat -v || true
+          lp -d TemlyTrial -o raw /tmp/sent.zpl || true
+          wait $P || true
+          cmp /tmp/sent.zpl /tmp/got.zpl && echo "RAW OK: identical" || { echo "RAW DIFFERENT"; head -c 300 /tmp/got.zpl; }
+      - name: Screenshot
         run: |
-          printf '\napp = BUNDLE(coll, name="Temly.app", bundle_identifier="com.temly.labeldesigner")\n' >> packaging_qt.spec
-          sed -i '' 's#, icon="labelapp/ui/resources/app.ico"##' packaging_qt.spec
-          pyinstaller --noconfirm packaging_qt.spec 2>&1 | tail -5
-          du -sh dist/Temly.app; codesign -dv dist/Temly.app 2>&1 | head -5
-      - name: Start the built app
-        run: |
-          mkdir -p /tmp/out
-          dist/Temly.app/Contents/MacOS/Temly > /tmp/out/app.log 2>&1 &
-          PID=$!; sleep 15
-          kill -0 $PID && echo "RUNNING" || echo "EXITED"
-          screencapture -x /tmp/out/app.png || true
-          kill $PID || true; cat /tmp/out/app.log; ls ~/.temly || true
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: macos-trial
-          path: /tmp/out
+          python -m labelapp > /tmp/app.log 2>&1 & PID=$!
+          sleep 12; screencapture -x /tmp/app.png; kill $PID || true
+          sips -Z 1300 -s format jpeg -s formatOptions 60 /tmp/app.png --out /tmp/app.jpg >/dev/null
+          echo "B64START"; base64 -b 180 -i /tmp/app.jpg; echo "B64END"
