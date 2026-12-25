@@ -163,6 +163,13 @@ C.ApplicationWindow {
                 AppMenuItem { text: qsTr("In tất cả các dòng…"); enabled: Data.hasData; onTriggered: win.openQueue("all") }
                 AppMenuItem { text: qsTr("In PDF vector qua driver Windows…"); onTriggered: win.doPrint("driver") }
                 AppMenuSeparator {}
+                AppMenu {
+                    title: qsTr("Cách in của máy này")
+                    AppMenuItem { text: qsTr("ZPL, cho máy in tem"); checkable: true; checked: Printing.routeKind === "zpl"
+                        enabled: Printing.printer.length > 0 && !Printing.isVirtualPrinter; onTriggered: Printing.routeKind = "zpl" }
+                    AppMenuItem { text: qsTr("Driver Windows, cho máy in khác"); checkable: true; checked: Printing.routeKind === "driver"
+                        enabled: Printing.printer.length > 0 && !Printing.isVirtualPrinter; onTriggered: Printing.routeKind = "driver" }
+                }
                 AppMenuItem { text: qsTr("Hồ sơ máy in…"); onTriggered: profilesDlg.open() }
                 AppMenuItem { text: qsTr("Thông tin máy in…"); onTriggered: msg.show(qsTr("Thông tin máy in"), Printing.printerSummary()) }
                 AppMenuItem { text: qsTr("Đo && áp dụng bù sai số…"); onTriggered: compDlg.open() }
@@ -376,7 +383,7 @@ C.ApplicationWindow {
         fileMode: FileDialog.SaveFile
         defaultSuffix: "pdf"
         nameFilters: ["PDF (*.pdf)"]
-        onAccepted: { var e = Printing.exportQueuePdf(selectedFile); msg.show(qsTr("Xuất PDF"), e.length ? e : qsTr("Đã lưu ") + Printing.queueSummary.split("·").pop().trim() + qsTr(" thành các trang PDF.")) }
+        onAccepted: { var e = Printing.exportQueuePdf(selectedFile); msg.show(qsTr("Xuất PDF"), e.length ? e : qsTr("Đã lưu ") + (I18n.language, I18n.tr(Printing.queueSummary)).split("·").pop().trim() + qsTr(" thành các trang PDF.")) }
     }
 
     Connections { target: App; function onErrorRaised(t, m) { msg.show(t, m) } }

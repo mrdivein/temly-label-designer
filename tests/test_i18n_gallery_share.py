@@ -9,6 +9,7 @@ import pytest
 from labelapp import i18n
 from labelapp.core.share_check import detect, neutralize, sanitize, scan
 from labelapp.i18n_en import EN
+from labelapp.i18n_vi import VI as FROM_ENGLISH
 from labelapp.services.gallery_service import GalleryService, template_fields
 from labelapp.services.template_service import TemplateService
 
@@ -54,6 +55,29 @@ def test_no_untranslated_vietnamese_literal_left_in_qml():
                 if VI.search(m.group(1)) and not before.endswith("qsTr(") and not allowed.search(before):
                     left.append((os.path.basename(f), m.group(1)))
     assert not left, left
+
+
+def test_no_translatable_literal_without_qstr_in_qml():
+    """Catches Vietnamese words without diacritics ("Cao", "In"), which the check above cannot see."""
+    lit = re.compile(r'(?:text|label|title|tip|subtitle): *(?:[^"\n;{}]*[?:] *)?"([^"\\\n]+)"')
+    left = []
+    for f in glob.glob(os.path.join(QML, "**", "*.qml"), recursive=True):
+        for m in lit.finditer(open(f, encoding="utf-8").read()):
+            if m.group(1) in EN and EN[m.group(1)] != m.group(1) and "qsTr" not in m.group(0):
+                left.append((os.path.basename(f), m.group(1)))
+    assert not left, left
+
+
+def test_english_messages_from_python_become_vietnamese():
+    assert i18n.tr("Row 1 / 2") == "Dòng 1 / 2"
+    assert i18n.tr("2 rows  ·  3 labels") == "2 dòng  ·  3 tem"
+    assert i18n.tr("Print all: printed 2 rows (1 skipped).") == "In tất cả: đã in 2 dòng (bỏ qua 1)."
+    assert i18n.tr("Print all: cancelled after 1/3 rows. Nothing was printed.") == "In tất cả: đã huỷ sau 1/3 dòng. Chưa in tem nào."
+    assert i18n.tr("Printer: X\nPort: USB001") == "Máy in: X\nCổng: USB001"
+    i18n.set_language("en")
+    assert i18n.tr("Row 1 / 2") == "Row 1 / 2"
+    for en, vi in FROM_ENGLISH.items():
+        assert vi.count("{}") <= en.count("{}"), en
 
 
 def test_tr_exact_template_and_formatted_messages():

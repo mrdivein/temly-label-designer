@@ -1,13 +1,12 @@
 """Print orchestration: the proven pipeline from the original App, without any UI.
 
-Physical label printers:  VECTOR master PDF -> one rasterisation at printer DPI -> ZPL ^GFA -> RAW spooler job.
-Virtual printers (PDF/XPS...): VECTOR PDF -> Windows driver (never ZPL to a PDF/XPS printer).
+ZPL route:     VECTOR master PDF -> one rasterisation at printer DPI -> ZPL ^GFA -> RAW spooler job.
+Driver route:  VECTOR PDF, one page per label -> Windows driver. Always used for virtual printers (PDF/XPS...).
 """
 import csv
 import datetime
 import json
 import os
-import shutil
 import tempfile
 
 from ..core import autofields
@@ -19,9 +18,53 @@ from .printer_service import (build_raw_gzpl, is_virtual_printer_name, print_pdf
 from .settings_service import create_session_dir, safe_filename
 
 
-def describe_route(printer):
-    return ("VECTOR PDF -> Windows Driver" if is_virtual_printer_name(printer)
-            else "VECTOR master -> 1 raster @ printer DPI -> RAW")
+ROUTE_ZPL = "zpl"
+ROUTE_DRIVER = "driver"
+# Office printers never understand ZPL: sent raw, it comes out as pages of code.
+_OFFICE_PRINTERS = ("laserjet", "officejet", "deskjet", "designjet", "inkjet", "pixma", "ecotank", "imageclass", "imagerunner")
+
+
+def default_route(printer):
+    """How a printer is driven until the user chooses: ZPL for label printers, the Windows driver for the rest."""
+    low = str(printer or "").lower()
+    if is_virtual_printer_name(printer) or any(t in low for t in _OFFICE_PRINTERS):
+        return ROUTE_DRIVER
+    return ROUTE_ZPL
+
+
+def describe_route(route):
+    return "Driver Windows" if route == ROUTE_DRIVER else "ZPL"
+
+
+class DriverJob:
+    """Labels collected into one PDF, one page per physical label, so the driver gets a single job."""
+
+    def __init__(self, service):
+        import fitz
+        self._service = service
+        self._out = fitz.open()
+
+    @property
+    def pages(self):
+        return len(self._out)
+
+    def add(self, cfg):
+        import fitz
+        labels = self._service.labels(cfg)
+        copies = 1 if len(labels) > 1 else max(1, int(labels[0].get("copies", 1)))
+        with tempfile.TemporaryDirectory(prefix="label_job_") as tmp:
+            for k, one in enumerate(labels):
+                p = os.path.join(tmp, f"{k}.pdf")
+                save_exact_print_pdf(one, p)
+                with fitz.open(p) as doc:
+                    for _ in range(copies):
+                        self._out.insert_pdf(doc)
+
+    def save(self, path):
+        self._out.save(path)
+
+    def close(self):
+        self._out.close()
 
 
 def _row_fields(row):
@@ -70,6 +113,10 @@ class PrintService:
         if job and job["printed"] and job["cfg"] is not None:
             autofields.record_printed(job["cfg"], job["name"], job["printed"])
 
+    def cancel_job(self):
+        """Forget the running job: its labels never reached a printer, so the counter must not move."""
+        self._job = None
+
     def labels(self, cfg, count=True):
         """The cfgs to print for `cfg`: itself, or one per copy with the counter filled when it has {{@STT}}."""
         if not autofields.has_counter_tokens(cfg):
@@ -89,15 +136,11 @@ class PrintService:
         return out
 
     # ---- printing
-    def print_cfg(self, cfg, printer, row=None):
+    def print_cfg(self, cfg, printer, row=None, route=None):
+        if (route or default_route(printer)) == ROUTE_DRIVER:
+            path = self.print_via_driver(cfg, printer, row)
+            return {"mode": "virtual" if is_virtual_printer_name(printer) else "driver", "pdf": path, "img": None}
         labels = self.labels(cfg)
-        if is_virtual_printer_name(printer):
-            path = None
-            for one in labels:
-                path = self.proof_pdf_path("VIRTUAL_PRINT", row)
-                save_exact_print_pdf(one, path)
-                print_pdf_via_windows_driver(path, printer)
-            return {"mode": "virtual", "pdf": path, "img": None}
         raw, img = b"", None
         for one in labels:
             img = render_print_hq(one, self.session_dir)
@@ -107,11 +150,17 @@ class PrintService:
         return {"mode": "hq_raw", "pdf": None, "img": img}
 
     def print_via_driver(self, cfg, printer, row=None):
-        path = None
-        for one in self.labels(cfg):
-            path = self.proof_pdf_path("DRIVER_PRINT", row)
-            save_exact_print_pdf(one, path)
-            print_pdf_via_windows_driver(path, printer)
+        job = DriverJob(self)
+        try:
+            job.add(cfg)
+            return self.send_driver_job(job, printer, row)
+        finally:
+            job.close()
+
+    def send_driver_job(self, job, printer, row=None):
+        path = self.proof_pdf_path("DRIVER_PRINT", row)
+        job.save(path)
+        print_pdf_via_windows_driver(path, printer)
         return path
 
     def make_proof(self, cfg, row=None):
@@ -133,26 +182,17 @@ class PrintService:
 
     def export_jobs_pdf(self, base_cfg, rows, jobs, path):
         """One multi-page vector PDF with every label (qty pages per row). `jobs` = [(row_index, qty)]."""
-        import fitz
-        out = fitz.open()
-        tmpdir = tempfile.mkdtemp(prefix="label_export_")
+        job = DriverJob(self)
         try:
             self.begin_job(sum(max(1, int(q)) for _i, q in jobs))
-            for n, (i, q) in enumerate(jobs):
+            for i, q in jobs:
                 cfg = bind_row_to_template(base_cfg, rows[i])
                 cfg["copies"] = max(1, int(q))
-                labels = self.labels(cfg)
-                for k, one in enumerate(labels):
-                    p = os.path.join(tmpdir, f"{n}_{k}.pdf")
-                    save_exact_print_pdf(one, p)
-                    with fitz.open(p) as doc:
-                        for _ in range(1 if len(labels) > 1 else cfg["copies"]):
-                            out.insert_pdf(doc)
-            out.save(path)
+                job.add(cfg)
+            job.save(path)
         finally:
             self._job = None
-            out.close()
-            shutil.rmtree(tmpdir, ignore_errors=True)
+            job.close()
 
     # ---- history (same files/format as the original: history.jsonl + history.csv + png/zpl/pdf per label)
     def record_history(self, cfg, printer, row=None, action="Print Current", template_name=""):

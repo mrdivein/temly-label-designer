@@ -140,7 +140,7 @@ def test_print_current_goes_through_service_and_records_history(app, printer_log
     p = app.printing
     p.printer = "Godex G530"
     pre = p.preparePrint()
-    assert pre["ok"] and pre["printer"] == "Godex G530" and "RAW" in pre["route"]
+    assert pre["ok"] and pre["printer"] == "Godex G530" and pre["route"] == "ZPL"
     p.copies = 3
     p.printCurrent()
     assert len(printer_log["raw"]) == 1 and b"^PQ3,0,1,N" in printer_log["raw"][0][1]

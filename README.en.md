@@ -37,7 +37,7 @@ Shipping, seal and retail symbols are under **Symbols**:
 ## Printers
 
 - Label printers that understand ZPL, such as Zebra: press **Print**. Temly sends the label image directly, at the printer's own DPI.
-- Printers that do not understand ZPL, including laser and inkjet: use **Print → Print vector PDF via the Windows driver…**. This prints one label at a time. For a whole list, export a PDF from the print queue and print that file.
+- Printers that do not understand ZPL, including laser and inkjet: choose **Print method: Windows driver** in the print dialog. Temly remembers the choice for each printer.
 - Not sure whether yours understands ZPL? Print a single test label first.
 
 ## Install

@@ -707,4 +707,10 @@ EN = {
     'Chiều dài (m)': 'Length (m)',
     'Khối lượng tổng (kg)': 'Gross weight (kg)',
     'Số đo': 'Measure',
+    'Cách in của máy này': 'How this printer prints',
+    'ZPL, cho máy in tem': 'ZPL, for label printers',
+    'Driver Windows, cho máy in khác': 'Windows driver, for other printers',
+    'Cách in': 'Print method',
+    'In qua driver Windows': 'Print via the Windows driver',
+    'Driver Windows': 'Windows driver',
 }

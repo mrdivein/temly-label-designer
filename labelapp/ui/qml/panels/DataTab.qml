@@ -41,7 +41,7 @@ ColumnLayout {
             spacing: Theme.s2
             RowLayout {
                 spacing: Theme.s2
-                Text { text: Data.sourceLabel; Layout.fillWidth: true; elide: Text.ElideMiddle
+                Text { text: (I18n.language, I18n.tr(Data.sourceLabel)); Layout.fillWidth: true; elide: Text.ElideMiddle
                     font.family: Theme.fontFamily; font.pixelSize: Theme.fsSm; font.weight: Font.Medium; color: Theme.textMuted }
                 ComboField {
                     visible: Data.sheetNames.length > 1
@@ -147,7 +147,7 @@ ColumnLayout {
             }
             Text {
                 visible: Scan.status.length > 0
-                text: Scan.status; Layout.fillWidth: true; elide: Text.ElideRight
+                text: (I18n.language, I18n.tr(Scan.status)); Layout.fillWidth: true; elide: Text.ElideRight
                 font.family: Theme.fontFamily; font.pixelSize: Theme.fsSm; font.weight: Font.Medium
                 color: Scan.statusKind === "error" ? Theme.danger : (Scan.statusKind === "ok" ? Theme.success : Theme.textMuted)
             }
@@ -163,7 +163,7 @@ ColumnLayout {
             }
             RowLayout {
                 spacing: Theme.s1
-                Text { text: Data.rowLabel + (Data.filteredCount !== Data.rowCount ? "  ·  " + Data.filteredCount + qsTr(" kết quả") : "")
+                Text { text: (I18n.language, I18n.tr(Data.rowLabel)) + (Data.filteredCount !== Data.rowCount ? "  ·  " + Data.filteredCount + qsTr(" kết quả") : "")
                     Layout.fillWidth: true; font.family: Theme.fontFamily; font.pixelSize: Theme.fsSm; color: Theme.textMuted; elide: Text.ElideRight }
                 IconButton { text: "‹"; tip: qsTr("Dòng trước"); width: 26; height: 26; implicitWidth: 26; implicitHeight: 26; onClicked: Data.step(-1) }
                 IconButton { text: "›"; tip: qsTr("Dòng sau"); width: 26; height: 26; implicitWidth: 26; implicitHeight: 26; onClicked: Data.step(1) }

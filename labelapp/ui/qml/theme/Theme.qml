@@ -72,7 +72,7 @@ QtObject {
     readonly property color accent:      dark ? "#8b93ff" : "#4f5bf0"   // the Temly indigo (logo, README)
     readonly property color accentHover: dark ? "#a3a9ff" : "#4048dc"
     readonly property color accentPressed:dark ? "#747dfa" : "#3539c2"
-    readonly property color onAccent:    dark ? "#0b0d2e" : "#ffffff"
+    readonly property color accentText:  dark ? "#0b0d2e" : "#ffffff"   // not "onAccent": QML takes on<Property> for a handler of `accent` and it reads as black
     readonly property color accentSoft:  dark ? "#1f2350" : "#eef0ff"
     readonly property color selected:    dark ? "#272c63" : "#e1e4ff"
 

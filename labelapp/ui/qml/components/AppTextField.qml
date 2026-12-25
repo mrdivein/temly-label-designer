@@ -13,7 +13,7 @@ C.TextField {
     color: Theme.text
     placeholderTextColor: Theme.textFaint
     placeholderText: mixed ? qsTr("Nhiều giá trị") : ""
-    selectionColor: Theme.accent; selectedTextColor: Theme.onAccent
+    selectionColor: Theme.accent; selectedTextColor: Theme.accentText
     selectByMouse: true
     hoverEnabled: true
     background: Rectangle {

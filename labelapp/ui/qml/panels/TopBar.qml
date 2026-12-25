@@ -54,8 +54,9 @@ Toolbar {
 
     ComboField {
         id: tpl
-        Layout.preferredWidth: bar.roomy ? 250 : 180
-        Layout.minimumWidth: 130
+        // the two lists give way first when the bar is full, so nothing is pushed off the right edge
+        Layout.fillWidth: true; Layout.preferredWidth: bar.roomy ? 250 : 180; Layout.maximumWidth: bar.roomy ? 250 : 180
+        Layout.minimumWidth: 110
         model: Lib.names
         currentIndex: Math.max(0, Lib.names.indexOf(Doc.templateName))
         displayText: Doc.templateName.length ? Doc.templateName.replace(/\.json$/i, "") : qsTr("Chưa có mẫu")
@@ -131,7 +132,7 @@ Toolbar {
         Row {
             id: navRow; anchors.centerIn: parent; spacing: 0
             IconButton { iconName: "prev"; width: 28; height: 28; tip: qsTr("Dòng trước") + " (PgUp)"; onClicked: Data.step(-1) }
-            Text { text: Data.rowLabel; anchors.verticalCenter: parent.verticalCenter; leftPadding: 2; rightPadding: 2
+            Text { text: (I18n.language, I18n.tr(Data.rowLabel)); anchors.verticalCenter: parent.verticalCenter; leftPadding: 2; rightPadding: 2
                 font.family: Theme.fontFamily; font.pixelSize: Theme.fsBase; font.weight: Font.DemiBold; color: Theme.data }
             IconButton { iconName: "next"; width: 28; height: 28; tip: qsTr("Dòng sau") + " (PgDn)"; onClicked: Data.step(1) }
         }
@@ -155,7 +156,7 @@ Toolbar {
                 Rectangle { width: 8; height: 8; radius: 4; anchors.right: parent.right; anchors.bottom: parent.bottom
                     border.width: 1.5; border.color: Theme.surfaceAlt
                     color: Printing.printer.length ? Theme.printColor : Theme.warning }
-                C.ToolTip.visible: pHover.hovered; C.ToolTip.text: Printing.route.length ? qsTr("Đường in: ") + Printing.route : qsTr("Chưa chọn máy in")
+                C.ToolTip.visible: pHover.hovered; C.ToolTip.text: Printing.route.length ? qsTr("Đường in: ") + (I18n.language, I18n.tr(Printing.route)) : qsTr("Chưa chọn máy in")
                 HoverHandler { id: pHover }
             }
             ComboField {
@@ -165,7 +166,7 @@ Toolbar {
                 currentIndex: Math.max(0, Printing.printers.indexOf(Printing.printer))
                 displayText: Printing.printer.length ? Printing.printer : (Printing.printersLoading ? qsTr("Đang tìm máy in…") : qsTr("Chưa có máy in"))
                 onActivated: (i) => Printing.printer = Printing.printers[i]
-                C.ToolTip.visible: hovered && !popup.visible; C.ToolTip.text: Printing.route.length ? qsTr("Đường in: ") + Printing.route : qsTr("Chưa chọn máy in"); C.ToolTip.delay: 600
+                C.ToolTip.visible: hovered && !popup.visible; C.ToolTip.text: Printing.route.length ? qsTr("Đường in: ") + (I18n.language, I18n.tr(Printing.route)) : qsTr("Chưa chọn máy in"); C.ToolTip.delay: 600
             }
             IconButton { iconName: "refresh"; width: 28; height: 28; tip: qsTr("Tìm lại máy in"); onClicked: Printing.refreshPrinters() }
             Text { visible: bar.roomy; text: qsTr("Số bản"); font.family: Theme.fontFamily; font.pixelSize: Theme.fsSm; font.weight: Font.DemiBold; color: Theme.textMuted

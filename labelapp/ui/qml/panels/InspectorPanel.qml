@@ -192,9 +192,9 @@ Panel {
 
                 SectionHeader { text: qsTr("Kích thước"); Layout.fillWidth: true }
                 PropertyRow { label: qsTr("Rộng"); NumberField { value: d.width_mm; unit: "mm"; from: 1; Layout.fillWidth: true; onEdited: (v) => Doc.setDoc("width_mm", v) } }
-                PropertyRow { label: "Cao"; NumberField { value: d.height_mm; unit: "mm"; from: 1; Layout.fillWidth: true; onEdited: (v) => Doc.setDoc("height_mm", v) } }
+                PropertyRow { label: qsTr("Cao"); NumberField { value: d.height_mm; unit: "mm"; from: 1; Layout.fillWidth: true; onEdited: (v) => Doc.setDoc("height_mm", v) } }
                 PropertyRow { label: qsTr("Hướng in")
-                    ComboField { Layout.fillWidth: true; model: [qsTr("Dọc"), "Ngang"]; currentIndex: d.orientation === "landscape" ? 1 : 0
+                    ComboField { Layout.fillWidth: true; model: [qsTr("Dọc"), qsTr("Ngang")]; currentIndex: d.orientation === "landscape" ? 1 : 0
                         onActivated: (i) => Doc.setDoc("orientation", ["portrait", "landscape"][i]) } }
                 PropertyRow { label: qsTr("DPI máy in")
                     ComboField { Layout.fillWidth: true; model: ["203", "300", "600"]

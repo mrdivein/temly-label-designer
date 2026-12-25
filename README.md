@@ -37,7 +37,7 @@ Ký hiệu vận chuyển, niêm phong và bán hàng có sẵn trong mục **Bi
 ## Máy in
 
 - Máy in tem hiểu lệnh ZPL, ví dụ Zebra: bấm **In tem**. Temly gửi thẳng ảnh tem theo đúng DPI của máy.
-- Máy không hiểu ZPL, kể cả máy laser và máy phun: dùng **In → In PDF vector qua driver Windows…**. Cách này in từng tem một. Muốn in cả danh sách thì xuất PDF từ hàng đợi in rồi in file đó.
+- Máy không hiểu ZPL, kể cả máy laser và máy phun: chọn **Cách in: Driver Windows** trong hộp thoại in. Temly nhớ lựa chọn này cho từng máy.
 - Không chắc máy của mình có hiểu ZPL không thì in thử một tem trước.
 
 ## Cài đặt

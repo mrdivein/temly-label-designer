@@ -23,7 +23,7 @@ AppDialog {
     body: [
         ColumnLayout {
             Layout.preferredWidth: 420; spacing: Theme.s3
-            Text { text: d.failed ? qsTr("Dòng ") + d.errorRow + qsTr(" bị lỗi") : Printing.progressText
+            Text { text: d.failed ? qsTr("Dòng ") + d.errorRow + qsTr(" bị lỗi") : (I18n.language, I18n.tr(Printing.progressText))
                 font.family: Theme.fontFamily; font.pixelSize: Theme.fsBase; font.weight: Font.Medium; color: d.failed ? Theme.danger : Theme.text }
             Text { visible: d.failed; text: I18n.tr(d.errorText); Layout.fillWidth: true; wrapMode: Text.Wrap; textFormat: Text.PlainText
                 font.family: Theme.fontFamily; font.pixelSize: Theme.fsSm; color: Theme.textMuted }

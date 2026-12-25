@@ -11,14 +11,14 @@ AppDialog {
     readonly property bool blocked: !!(info.errors && info.errors.length > 0)
     function show(r, m) { info = r; mode = m || "current"; open() }
     readonly property bool isTest: mode.indexOf("test:") === 0
-    title: blocked ? qsTr("Chưa in được") : (isTest ? (info.title || qsTr("In thử")) : (mode === "driver" ? "In qua driver Windows" : qsTr("In tem hiện tại")))
+    title: blocked ? qsTr("Chưa in được") : (isTest ? (info.title ? I18n.tr(info.title) : qsTr("In thử")) : (mode === "driver" ? qsTr("In qua driver Windows") : qsTr("In tem hiện tại")))
 
     body: [
         ColumnLayout {
             visible: d.blocked
             Layout.preferredWidth: 440; spacing: Theme.s2
             Repeater { model: d.info.errors || []
-                Text { required property string modelData; text: "•  " + modelData; Layout.fillWidth: true; wrapMode: Text.Wrap
+                Text { required property string modelData; text: "•  " + I18n.tr(modelData); Layout.fillWidth: true; wrapMode: Text.Wrap
                     font.family: Theme.fontFamily; font.pixelSize: Theme.fsBase; color: Theme.danger } }
         },
         GridLayout {
@@ -30,22 +30,23 @@ AppDialog {
             Text { text: String(d.info.copies || 1); color: Theme.text; font.family: Theme.fontFamily; font.pixelSize: Theme.fsBase; font.weight: Font.Medium }
             Text { text: qsTr("Khổ giấy"); color: Theme.textMuted; font.family: Theme.fontFamily; font.pixelSize: Theme.fsBase }
             Text { text: (d.info.paper || "") + "  ·  " + (d.info.dpi || "") + " dpi"; color: Theme.text; font.family: Theme.fontFamily; font.pixelSize: Theme.fsBase; font.weight: Font.Medium }
-            Text { text: qsTr("Đường in"); color: Theme.textMuted; font.family: Theme.fontFamily; font.pixelSize: Theme.fsBase }
-            Text { text: d.mode === "driver" ? "PDF VECTOR → driver Windows" : (d.info.route || ""); Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.text
+            Text { text: qsTr("Cách in"); color: Theme.textMuted; font.family: Theme.fontFamily; font.pixelSize: Theme.fsBase }
+            Text { visible: d.mode === "driver" || Printing.isVirtualPrinter; text: qsTr("Driver Windows"); Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.text
                 font.family: Theme.fontFamily; font.pixelSize: Theme.fsBase; font.weight: Font.Medium }
+            RoutePicker { showLabel: false; visible: d.mode !== "driver" && !Printing.isVirtualPrinter; Layout.fillWidth: true }
         },
         ColumnLayout {
             visible: !d.blocked && !!(d.info.warnings && d.info.warnings.length > 0)
             Layout.preferredWidth: 440; spacing: Theme.s1
             SectionHeader { text: qsTr("Cảnh báo"); Layout.fillWidth: true }
             Repeater { model: d.info.warnings || []
-                Text { required property string modelData; text: "•  " + modelData; Layout.fillWidth: true; wrapMode: Text.Wrap
+                Text { required property string modelData; text: "•  " + I18n.tr(modelData); Layout.fillWidth: true; wrapMode: Text.Wrap
                     font.family: Theme.fontFamily; font.pixelSize: Theme.fsSm; color: Theme.warning } }
         }
     ]
     buttons: [
         AppButton { text: d.blocked ? qsTr("Đóng") : qsTr("Huỷ"); kind: d.blocked ? "primary" : "ghost"; onClicked: d.close() },
-        AppButton { visible: !d.blocked; text: d.info.warnings && d.info.warnings.length ? qsTr("Vẫn in") : "In"; kind: "primary"
+        AppButton { visible: !d.blocked; text: d.info.warnings && d.info.warnings.length ? qsTr("Vẫn in") : qsTr("In"); kind: "primary"
             onClicked: { d.close(); if (d.isTest) Printing.printTest(d.mode.substring(5)); else if (d.mode === "driver") Printing.printViaDriver(); else Printing.printCurrent() } }
     ]
 }

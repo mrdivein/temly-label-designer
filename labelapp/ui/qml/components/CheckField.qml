@@ -15,9 +15,9 @@ C.CheckBox {
         color: c.checked || c.mixed ? Theme.accent : Theme.surface
         border.width: 1; border.color: c.checked || c.mixed ? Theme.accent : (c.hovered ? Theme.borderStrong : Theme.borderStrong)
         Behavior on color { ColorAnimation { duration: Theme.dFast } }
-        Text { anchors.centerIn: parent; visible: c.checked && !c.mixed; text: "✓"; color: Theme.onAccent
+        Text { anchors.centerIn: parent; visible: c.checked && !c.mixed; text: "✓"; color: Theme.accentText
                font.pixelSize: 11; font.weight: Font.Bold }
-        Rectangle { visible: c.mixed; anchors.centerIn: parent; width: 8; height: 2; color: Theme.onAccent }
+        Rectangle { visible: c.mixed; anchors.centerIn: parent; width: 8; height: 2; color: Theme.accentText }
         Rectangle { anchors.fill: parent; anchors.margins: -2; radius: 6; color: "transparent"; border.width: 2
                     border.color: Theme.accent; opacity: 0.7; visible: c.visualFocus }
     }

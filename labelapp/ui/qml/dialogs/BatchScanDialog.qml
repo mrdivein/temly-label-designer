@@ -8,7 +8,7 @@ import "../components"
 AppDialog {
     id: d
     title: qsTr("Hàng đợi quét mã")
-    subtitle: Scan.dataInfo
+    subtitle: (I18n.language, I18n.tr(Scan.dataInfo))
     contentPadding: 0
     width: Math.min(parent ? parent.width - 60 : 1100, 1100)
     height: Math.min(parent ? parent.height - 60 : 700, 700)
@@ -116,7 +116,7 @@ AppDialog {
                             font.family: Theme.fontFamily; font.pixelSize: Theme.fsBase; color: Theme.textMuted }
                         NumberField { Layout.preferredWidth: 70; implicitHeight: 26; enabled: ready; value: qty; step: 1; decimals: 0; from: 1; to: 999
                             onEdited: (v) => Scan.setQty(index, v) }
-                        Text { text: status; Layout.preferredWidth: 120; elide: Text.ElideRight
+                        Text { text: (I18n.language, I18n.tr(status)); Layout.preferredWidth: 120; elide: Text.ElideRight
                             font.family: Theme.fontFamily; font.pixelSize: Theme.fsSm; font.weight: Font.Medium; color: ready ? Theme.success : Theme.danger }
                         RowLayout {
                             Layout.preferredWidth: 96; spacing: 2
@@ -135,7 +135,7 @@ AppDialog {
                 AppButton { text: qsTr("Bỏ chọn"); kind: "ghost"; compact: true; onClicked: Scan.setAllChecked(false) }
                 AppButton { text: qsTr("Xoá hàng đợi"); kind: "ghost"; compact: true; enabled: list.count > 0; onClicked: Scan.clearQueue() }
                 Item { Layout.fillWidth: true }
-                Text { text: Scan.summary; font.family: Theme.fontFamily; font.pixelSize: Theme.fsSm; color: Theme.textMuted }
+                Text { text: (I18n.language, I18n.tr(Scan.summary)); font.family: Theme.fontFamily; font.pixelSize: Theme.fsSm; color: Theme.textMuted }
             }
         }
     ]
@@ -156,13 +156,14 @@ AppDialog {
             ColumnLayout {
                 Layout.preferredWidth: 440; spacing: Theme.s2
                 Repeater { model: d.info.errors || []
-                    Text { required property string modelData; text: "•  " + modelData; Layout.fillWidth: true; wrapMode: Text.Wrap
+                    Text { required property string modelData; text: "•  " + I18n.tr(modelData); Layout.fillWidth: true; wrapMode: Text.Wrap
                         font.family: Theme.fontFamily; font.pixelSize: Theme.fsBase; color: Theme.danger } }
                 Text { visible: !confirmDlg.blocked; Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.text
                     font.family: Theme.fontFamily; font.pixelSize: Theme.fsBase
                     text: qsTr("Máy in: ") + (d.info.printer || "") + qsTr("\nSản phẩm: ") + (d.info.products || 0) + qsTr("\nTổng số tem: ") + (d.info.labels || 0) }
+                RoutePicker { visible: !confirmDlg.blocked; Layout.fillWidth: true }
                 Repeater { model: confirmDlg.blocked ? [] : (d.info.warnings || [])
-                    Text { required property string modelData; text: "•  " + modelData; Layout.fillWidth: true; wrapMode: Text.Wrap
+                    Text { required property string modelData; text: "•  " + I18n.tr(modelData); Layout.fillWidth: true; wrapMode: Text.Wrap
                         font.family: Theme.fontFamily; font.pixelSize: Theme.fsSm; color: Theme.warning } }
             }
         ]
